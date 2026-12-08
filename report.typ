@@ -565,10 +565,107 @@ More formally:
 
 == Probabilistic analysis
 
-Let's now go back to
-- both on folding and query rounds
+Let's now try to formalize what we have discussed in the previous step:
 
-- closer inspection of the probabilities
+#let Powers = "Powers"
+#let emca = $epsilon^"mca"$
+
+#paragraph[Notation.][
+  For a function $f : cal(L) -> FF$ and a set $S subset.eq cal(L)$ we write $f[S]$ for the restriction of $f$ to $S$, so $f[S] = u[S]$ means that $f$ and $u$ agree on every point of $S$. We write $Delta(f, cal(C)) := min_(u in cal(C)) |{x in cal(L) : f(x) != u(x)}| \/ |cal(L)|$ for the relative distance of $f$ from the code $cal(C)$, and $S^m := {x^m : x in S}$.
+]
+
+=== Folding rounds
+
+The key observation is that folding is nothing more than a _random linear combination_. Fix $f : cal(L) -> FF$ and, for every $y in cal(L)^m$, write the interpolating polynomial of @def:folding in coefficient form,
+$
+  hat(p)_(f,y)(X) = sum_(j=1)^m f_j (y) X^(j-1).
+$
+This defines $m$ functions $f_1, ..., f_m : cal(L)^m -> FF$, where $f_j$ maps $y$ to the $j$-th coefficient of $hat(p)_(f,y)$. Evaluating at $X = alpha$ gives
+$
+  fold(f, m, alpha) = sum_(j=1)^m alpha^(j-1) dot f_j.
+$
+For $m = 2$ these are exactly the even and odd parts of the FFT: $f_1 = f_e$ and $f_2 = f_o$, and we recover $fold(f, 2, alpha)(x^2) = f_e (x^2) + alpha f_o (x^2)$. So the folding challenge $alpha$ selects the vector of coefficients $(1, alpha, ..., alpha^(m-1))$. Following @GMW25, we give this distribution a name.
+
+#definition(title: [Powers proximity generator])[
+  Let $m in NN$. The _Powers_ generator is the randomized algorithm that, on input a uniform $r <- FF$, outputs
+  $
+    Powers(m; r) := (1, r, r^2, ..., r^(m-1)) in FF^m.
+  $
+] <def:powers>
+
+A random linear combination is useful because of _mutual correlated agreement_: if the combination agrees with the code on some large set $S$, then, with high probability over the coefficients, every single $f_j$ agrees with the code on the very same set $S$. The word _correlated_ refers to the fact that the agreement set is shared: we do not only learn that each $f_j$ is close to the code, but that all of them are close on the same points.
+
+#definition(title: [Mutual correlated agreement])[
+  Let $cal(C) := RS[FF, cal(L), d]$ and $n := |cal(L)|$. A generator $sans("Gen")$ is a _proximity generator for $cal(C)$ with mutual correlated agreement_ with error $emca$ if for every $f_1, ..., f_m : cal(L) -> FF$ and every $gamma in [0, 1]$:
+  $
+    Pr_((r_1, ..., r_m) <- sans("Gen")(m)) [ exists S subset.eq cal(L) "s.t." cases(
+        delim: #none,
+        |S| >= (1 - gamma) dot n,
+        and exists u in cal(C)\, u[S] = sum_(j=1)^m r_j dot f_j [S],
+        and exists j in [m]\, forall u' in cal(C)\, u'[S] != f_j [S],
+      ) ] <= emca (cal(C), m, gamma).
+  $
+] <def:mca>
+
+The three conditions read: $S$ is large; the combination agrees with a codeword on $S$; but at least one $f_j$ agrees with _no_ codeword on $S$. This is the bad event, where the combination looks closer to the code than its parts. For Reed–Solomon codes, the $Powers$ generator has mutual correlated agreement with an explicit error $emca (cal(C), m, gamma)$ that is small for every $gamma$ up to the Johnson bound $1 - sqrt(rho)$ and grows linearly in $m - 1$ (see Lemma 2.4 of @GMW25). In what follows, we only use $emca$ as a black box.
+
+We can now state the lemma that does the heavy lifting in the folding rounds. Informally, it says that folding with a random challenge does not make a function closer to the code: except with probability $emca$, every large set on which the fold agrees with the code comes from a set on which $f$ itself already agreed with the code.
+
+#lemma(title: [Folding preserves agreement sets; Lemma 5.1 of @GMW25])[
+  Let $m in NN$, let $cal(L) subset.eq FF$ be a multiplicative coset with $m$ dividing $|cal(L)|$, and let $d >= m$ with $m$ dividing $d$. Let $cal(C)_0 := RS[FF, cal(L), d]$ and $cal(C)_1 := RS[FF, cal(L)^m, d\/m]$. If $Powers$ has mutual correlated agreement with error $emca$, then for every $f : cal(L) -> FF$ and every $gamma in [0, 1]$:
+  $
+    Pr_(r <- FF) [ exists S subset.eq cal(L) "s.t." cases(
+        delim: #none,
+        |S^m| >= (1 - gamma) dot |cal(L)^m|,
+        and exists u' in cal(C)_1\, fold(f, m, r)[S^m] = u'[S^m],
+        and forall u in cal(C)_0\, u[S] != f[S],
+      ) ] <= emca (cal(C)_1, m, gamma).
+  $
+] <lem:fold-agreement>
+
+// #proof[
+//   Write $fold(f, m, r) = sum_(j=1)^m r^(j-1) f_j$ as above. With $S' := S^m subset.eq cal(L)^m$, the first two conditions are exactly the first two conditions of @def:mca for the code $cal(C)_1$, the functions $f_1, ..., f_m$ and the coefficients $Powers(m; r)$. The two events differ only in the third condition: here we have
+//   $
+//     (star) quad forall u in cal(C)_0, quad u[S] != f[S],
+//   $
+//   while @def:mca has
+//   $
+//     (star star) quad exists j in [m], forall u' in cal(C)_1, quad u'[S^m] != f_j [S^m].
+//   $
+//   If $(star)$ implies $(star star)$, then the event of the lemma is contained in the bad event of @def:mca, and the bound follows. We prove the contrapositive. Suppose that for every $j in [m]$ there is a codeword $u_j in cal(C)_1$, with polynomial $hat(u)_j$ of degree less than $d\/m$, such that $u_j [S^m] = f_j [S^m]$. Define
+//   $
+//     hat(g)(X) := sum_(j=1)^m hat(u)_j (X^m) dot X^(j-1).
+//   $
+//   Its degree is at most $m (d\/m - 1) + (m - 1) = d - 1$, so its evaluation $g$ on $cal(L)$ lies in $cal(C)_0$. For every $x in S$ we have $x^m in S^m$ and $x in block(cal(L), m, x^m)$, therefore
+//   $
+//     hat(g)(x) = sum_(j=1)^m f_j (x^m) dot x^(j-1) = hat(p)_(f, x^m)(x) = f(x).
+//   $
+//   Hence $g[S] = f[S]$, which contradicts $(star)$.
+// ]
+
+The proof also explains the condition $d >= m$ and why the rate does not change: $cal(C)_0$ and $cal(C)_1$ both have rate $rho = d \/ |cal(L)|$, and a degree $< d$ polynomial is the same thing as $m$ polynomials of degree $< d\/m$ in $X^m$, interleaved by the powers $1, X, ..., X^(m-1)$.
+
+#paragraph[State function and folding error.][
+  Fix the tradeoff parameter $theta in [0, 1]$. We say that a layer $W subset.eq cal(L)_i$ is _large enough_ if $|W| >= (1 - theta) dot |cal(L)_i|$. The empty transcript has state $1$ if and only if $f_0 in cal(C)_0$. In folding round $i in [k]$ the transcript is $tr = (alpha_1, f_1, ..., alpha_(i-1), f_(i-1))$ and the verifier sends $alpha_i <- FF$. If $State_theta (f_0, tr) = 0$, we set $State_theta (f_0, tr || alpha_i) = 1$ if and only if there exists $S subset.eq cal(L)_(i-1)$ such that
+  + $|S^(m_i)| >= (1 - theta) dot |cal(L)_i|$: the green layer is large enough;
+  + there is $u' in cal(C)_i$ with $fold(f_(i-1), m_i, alpha_i)[S^(m_i)] = u'[S^(m_i)]$: the honest fold agrees with the code on it;
+  + for every $u in cal(C)_(i-1)$, $u[S] != f_(i-1)[S]$: this agreement does not propagate upwards.
+
+  In other words, the state flips exactly when $alpha_i$ produces an _exploitable_ fold, one that breaks the relaxed ideal property of the previous section. The three conditions are, word for word, the event of @lem:fold-agreement applied to $f = f_(i-1)$, $m = m_i$, $cal(L) = cal(L)_(i-1)$ and $gamma = theta$. Therefore
+  $
+    Pr_(alpha_i) [ State_theta (f_0, tr) = 0 and State_theta (f_0, tr || alpha_i) = 1 ] <= emca (cal(C)_i, m_i, theta) =: epsilon_i^"fold".
+  $
+  Note that $epsilon_i^"fold"$ does not depend on the distance $delta := Delta(f_0, cal(C)_0)$: it is a constant set by $theta$. Smaller values of $theta$ give a smaller $emca$, so the folding rounds would like $theta$ as small as possible. The query round will push in the opposite direction.
+]
+
+- For query round we split into cases and copy the image of the error parameters.
+// NOTE: add to the introduction the concept of mutual correlated agreement
+// try to explain the formula
+
+
+- maybe state the full proof? does it make sense?
+
+
 
 
 // =====================================================================

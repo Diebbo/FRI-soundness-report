@@ -12,7 +12,7 @@
 // =====================================================================
 
 // ---------- Document metadata ----------
-#let title = [Project Title: A study of the FRI protocol]
+#let title = [A study of the FRI protocol soundness]
 #let authors = (
   [Diego Barbieri],
 )
@@ -255,19 +255,19 @@
 ])
 
 // ---------------------------------------------------------------------
-// Delete this box before submitting.
+// FIX: Delete this box before submitting.
 // ---------------------------------------------------------------------
-#v(1em)
-#notebox[Instructions (delete before submission)][
-  - *Format (if you don't use this template):* margins of at least 2.5cm on all sides, 11pt font size, default LaTeX or Typst font and line spacing.
-  - *Page limit: 10 pages, excluding any title page, references and appendices.*
-    Do not change the font size, margins etc. Appendices may contain extra proofs, benchmarks or code snippets, but the main text should be self-contained.
-  - The structure below is an example, you don't have to follow it. Choose a structure that best fits _your_ project.
-  - We recommend using BibTeX for references. #link("https://cryptobib.di.ens.fr/")[CryptoBib] is a reliable database with BibTeX for almost all cryptography papers. You may occasionally find papers not in CryptoBib, which you can add to your own supplementary `.bib` file.
-    Cite the sources you actually used, and distinguish clearly between material taken from the literature and your own contributions.
-  - The report must state what each group member contributed, and which parts were produced with substantial help from AI tools (see @sec:contributions).
-  - Submit a single PDF. If you implemented something, also submit the source code (as an archive or a link to a repository with a specific commit), and make sure to include a README that explains how to reproduce your experiments.
-]
+// #v(1em)
+// #notebox[Instructions (delete before submission)][
+//   - *Format (if you don't use this template):* margins of at least 2.5cm on all sides, 11pt font size, default LaTeX or Typst font and line spacing.
+//   - *Page limit: 10 pages, excluding any title page, references and appendices.*
+//     Do not change the font size, margins etc. Appendices may contain extra proofs, benchmarks or code snippets, but the main text should be self-contained.
+//   - The structure below is an example, you don't have to follow it. Choose a structure that best fits _your_ project.
+//   - We recommend using BibTeX for references. #link("https://cryptobib.di.ens.fr/")[CryptoBib] is a reliable database with BibTeX for almost all cryptography papers. You may occasionally find papers not in CryptoBib, which you can add to your own supplementary `.bib` file.
+//     Cite the sources you actually used, and distinguish clearly between material taken from the literature and your own contributions.
+//   - The report must state what each group member contributed, and which parts were produced with substantial help from AI tools (see @sec:contributions).
+//   - Submit a single PDF. If you implemented something, also submit the source code (as an archive or a link to a repository with a specific commit), and make sure to include a README that explains how to reproduce your experiments.
+// ]
 
 #pagebreak()
 #set page(numbering: "1")
@@ -331,7 +331,14 @@ Let us consider the polynomial $f(X) = sum_i^n a_i X^i$ of degree $n-1$. The tri
 Now evaluate at the pair $plus.minus x$:
 $ f(x) = f_e (x^2) + x f_o (x^2), quad f(-x) = f_e (x^2) - x f_o (x^2). $
 
-If the evaluation points form $H = chevron.l omega chevron.r$ of size $n = 2^k$, then their squares form $H^2$ of size $n\/2$, which is again a group of the same kind. So, we can:
+If the evaluation points form $H = chevron.l omega chevron.r$ of size $n = 2^k$, then their squares form $H^2$ of size $n\/2$, which is again a group of the same kind (see @fig:fft-circle). So, we can:
+
+#import "figures/fft-circle.typ": fft-circle-figure
+#figure(
+  placement: top,
+  fft-circle-figure(accent: protcolor),
+  caption: [The squaring map on the $8$-th roots of unity $H = chevron.l omega chevron.r$. Squaring doubles the angle, so each antipodal pair ${x, -x}$ (joined by a chord) collapses to the single point $x^2$ and the group halves at every step. The highlighted pair $omega^1, omega^5$ maps to $omega^2$, whose pair maps to $omega^4 = -1$, and finally to $1$.],
+) <fig:fft-circle>
 
 + Recursively evaluate $f_e$ and $f_o$ on $H^2$ (two problems of half the size).
 + Combine each pair $(f(x), f(-x))$ that costs one multiplication and two additions.
@@ -346,11 +353,6 @@ The recurrence $T(n) = 2T(n\/2) + O(n)$ gives $O(n log n)$. The inverse directio
 
 Interactive oracle proof of proximity are a special special type of interactive proofs, where the Prover outputs multiple oracles that the verifier queries at different (random) position, in order to get convinced of the Prover Statement (within a certain probability bound).
 
-#figure(
-  placement: top,
-  iopp-figure(accent: protcolor),
-  caption: [Interaction in an IOPP. In round $i$ the verifier $sans(V)$ sends a random challenge $alpha_i$ and the prover $sans(P)$ answers with an oracle $pi_i$. At the end $sans(V)$ queries only a few positions (highlighted) of the input oracle $yy$ and of $pi_1, dots, pi_k$, and accepts or rejects.],
-) <fig:iopp>
 
 The inherit the properties of IO - namely completeness and soundness adapting them to the concept of proximity. Let us know formilize this concept
 
@@ -377,6 +379,11 @@ The inherit the properties of IO - namely completeness and soundness adapting th
   $
   When the soundness error depends only on the lengths of the inputs and on the distance $delta$ of $yy$ from the language $L_xx := {yy' : exists ww, (xx, yy', ww) in Rel}$ (for an adequately defined notion of distance), we write $beta(|xx|, |yy|, delta)$, and sometimes leave out $|xx|$ and $|yy|$, writing $beta(delta)$, when the lengths are clear from context.
 ] <def:IOPP>
+
+#figure(
+  iopp-figure(accent: protcolor),
+  caption: [Interaction in an IOPP. In round $i$ the verifier $sans(V)$ sends a random challenge $alpha_i$ and the prover $sans(P)$ answers with an oracle $pi_i$. At the end $sans(V)$ queries only a few positions (highlighted) of the input oracle $yy$ and of $pi_1, dots, pi_k$, and accepts or rejects.],
+) <fig:iopp>
 
 == Non-Interactive Proofs
 
@@ -432,21 +439,21 @@ $
 $
 
 Let us now define the Block and Folding operation more formally:
-
-  Let $f$ be a polynomial of degree $d$ and let $H$ be a multiplicative coset of size $n = 2^k$. We define the block operation as follows:
+#definition(title: [Block and Folding operation])[
+  Let $m in NN$ and let $cal(L) subset.eq FF$ be a multiplicative coset of $FF^*$ such that $m$ divides $|cal(L)|$. For each $y in cal(L)^m$ we define the block of $y$ as
   $
-    block(cal(L), m, y) = {x in cal(L) : x^m = y } subset.eq cal(L)
+    block(cal(L), m, y) := {x in cal(L) : x^m = y} subset.eq cal(L).
   $
-  for all $x in H$. The folding operation is defined as follows:
+  Let $f : cal(L) -> FF$ be a function and $alpha in FF$. For each $y in cal(L)^m$, let $hat(p)_(f,y)$ be the unique polynomial of degree less than $m$ such that $hat(p)_(f,y)(x) = f(x)$ for every $x in block(cal(L), m, y)$. The folding of $f$ is the function $fold(f, m, alpha) : cal(L)^m -> FF$ defined as
   $
-    forall y in cal(L)^m, fold(f, m, alpha)(y) = hat(p)_(f,y)(alpha)
+    forall y in cal(L)^m, quad fold(f, m, alpha)(y) := hat(p)_(f,y)(alpha).
   $
-  Where $hat(p)_(f,y)$ is the unique polynomial of degree at most $d/m$ that interpolates the points $(x, f(x))$ for all $x in block(cal(L), m, y)$.
 ] <def:folding>
 
 #remark(title: [Properties of fold and RS codes])[
   $f in RS[FF,cal(L), d] => fold(f, m, alpha) in RS[FF, cal(L)^m, d/m]$
-] <remark:folding> //TODO: add citation
+  This is what makes FRI complete; see Remark 4.3 of @GMW25 and the references there.
+] <remark:folding>
 
 == Description of the FRI protocol
 
@@ -470,7 +477,7 @@ An example construction is shown in @prot:and.
     + The verifier sends a folding Challenge $alpha_i <- FF$
     + The prover computes $f_(i) = fold(f_(i-1), alpha_i)$ and sends it to the verifier.
   + *Quey phase*
-    + For every repetition $j in [t]$ the verifier samples a random position $s_j in cal(L)_(0)$ and queries the prover for the values of $f_(0)(x_j), f_(1)(x_j), ..., f_(k)(x_j)$.
+    + For every repetition $j in [t]$ the verifier samples a random position $s_j in cal(L)_(0)$ and queries $alpha_(k+1):=(s_(1),..., s_(t))$
   + *Decision*
     + check that the final $f_k in cal(C)_(k)$
     + locally check that the folding was done correctly for all the queried positions.
@@ -480,77 +487,128 @@ An example construction is shown in @prot:and.
 #paragraph[Correctness.][
   We argue that the protocol is correct, i.e. if the prover is honest and follows the protocol i.e. the polynomial $f_(0)$ is indeed in the code $C_(0)$, then the verifier will always accept w.p. $1$. This is because the folding operation preserves the property of being a codeword in the Reed-Solomon code(see @remark:folding), and the final check ensures that the final polynomial is indeed in the code.
   Moreover, the local checks ensure that the folding was done correctly for all the queried positions, which guarantees that the prover claim.
+
+  Let us argue how the local checks work: for every evaluation of the polynomial $f(x), f(-x)$ I can compute the value of the folded polynomial my evaluating the polynomial $hat(p)_(f,y)(alpha)$ where $y = x^2$. Namely:
+  $
+    f(x) = f_e (x^2) + x f_o (x^2), quad f(-x) = f_e (x^2) - x f_o (x^2) => \
+    f_e (x^2) = (f(x) + f(-x))/2, quad f_o (x^2) = (f(x) - f(-x))/(2 x)
+  $
 ]
 
+We will discuss the soundness of the protocol in @sec:security.
+
 #paragraph[Complexity.][
-  T
+  Let us compute the Prover and Verifier complexity as well as the communication complexity of the protocol.
+
+  The prover needs to compute $k$ folding operations, each of which has $O(|cal(L)_(i)|)$ points to interpolate.
+  The Verifier, for each folding round, picks a random elemnt $alpha_i$ and receives the folded polynomial $f_(i)$, which is of size $|cal(L)_(i)|$. The verifier then performs $t$ queries to check the correctness of the folding. $O(t k)$ queries are made in total, and each query requires $O(k)$ time to check the folding. Therefore, the total complexity for the verifier is $O(t k^2)$.
+
+  The communication complexity is dominated by the size of the folded polynomials sent by the prover, which is $O(sum_i |cal(L)_(i)|) = O(|cal(L)_(0)|)$, since the sizes of the cosets decrease geometrically.
 ]
 
 #import "figures/fri-tree.typ": fri-tree-figure
 @fig:fri-tree shows the recursive structure of the protocol for $m_i = 2$, $|cal(L)_0| = 8$ and $k = 3$: each level halves the domain, and a single query at $s in cal(L)_0$ fixes one block per level, all the way down to the final constant $f_k$.
 
 #figure(
-  placement: top,
   fri-tree-figure(accent: protcolor),
   caption: [Folding tree of FRI with $m_i = 2$, $|cal(L)_0| = 8$ and $k = 3$, where $cal(L)_0 = chevron.l omega chevron.r$. Each pair of siblings is a block ${x, -x} = block(cal(L)_(i), 2, x^2)$, and $f_(i+1)(x^2)$ is computed from $f_i$ on that block and the challenge $alpha_(i+1)$. A query at $s = omega^5$ makes the verifier read the highlighted block at every level and check that each one folds into the next.],
 ) <fig:fri-tree>
+
+
 
 // =====================================================================
 = Security Analysis <sec:security>
 // =====================================================================
 
-In this section, we analyze the security of the main protocol.
+In this section, we analyze the security of the protocol aka its soundness. During many courses, we've got used to the notion of overall soundness, but in this case we want to be more precise and define the notion of _local soundness_ (round-by-round) paired with a state function.
 
-#theorem[
-  @prot:and securely realizes the AND functionality in the $cF_"OT"$-hybrid model, in the presence
-  of a static, semi-honest adversary corrupting at most one party.
-] <thm:and>
+== Sound a step at the time
+In this model, we consider a possibly malicious Prover that tries to convince a Verifier although the "closeness" bound is false, moreover $f$ doesn't belong to $cal(C)_(0)$. Because the protocol flow has multiple interactions, it may come natural to consider a state function that encapsulate the outcome of the game, based on the current evolution of the protocol. Hence, this allows us to think about the protocol flow as some sort of Turing Machine where the Prover wins if the final state is an accepting state and the Verifier wins if the final state is a rejecting state. Following @GMW25, which takes the notion from @STOC:CCHLRR19, the state function can be defined as follows:
 
-Due to lack of space, here we present an overview of the main ideas in the proof.
-See @app:security for the full details.
+#let State = $sans("State")$
+#let tr = $"tr"$
+#definition(title: [State function])[
+  Let $(P, V)$ be an IOPP for a relation $Rel = {(xx, yy, ww)}$. A _state function_ for $(P, V)$ is a (possibly inefficient) function $State$ that takes as input $xx$, $yy$ and a partial transcript $tr$, and outputs a bit $State(xx, yy, tr) in {0, 1}$.
+] <def:state>
 
-#remark[
-  If a formal proof is not the focus of your project, it can be enough to only discuss the informal ideas and motivation for the techniques used in the construction.
-]
+Intuitively, state $0$ means that the prover is about to lose, and state $1$ means that either the input was honest, $(xx, yy) in L(Rel)$, or the prover got lucky in some earlier round. And we want to make sure it has the following properties:
+
+- *Empty transcript:* $State(xx, yy, emptyset) = 1$ if and only if $(xx, yy) in L(Rel)$.
+- *Prover moves:* if the prover is about to move in $tr$ and $State(xx, yy, tr) = 0$, then $State(xx, yy, tr || pi) = 0$ for every prover message $pi$.
+- *Full transcript:* if $tr$ is a full transcript and $State(xx, yy, tr) = 0$, then $V$ rejects on $tr$.
+- *Default:* if $State(xx, yy, tr) = 1$, then $State(xx, yy, tr') = 1$ for every extension $tr'$ of $tr$.
+
+A malicious prover starting from $(xx, yy) in.not L(Rel)$ is therefore in state $0$, cannot leave it by its own messages, and loses if it is still in state $0$ at the end. The only way to win is that some verifier challenge flips the state from $0$ to $1$. Round-by-round soundness bounds the probability of each such flip.
+
+#definition(title: [Round-by-round soundness])[
+  A $k$-round IOPP $(P, V)$ for a relation $Rel = {(xx, yy, ww)}$ has _round-by-round soundness_ with errors $(epsilon_1, ..., epsilon_k)$ if it has a state function $State$ such that for every $xx$, $yy$, $i in [k]$ and transcript $tr = (alpha_1, pi_1, ..., alpha_(i-1), pi_(i-1))$:
+  $
+    Pr_(alpha_i) [ State(xx, yy, tr) = 0 and State(xx, yy, tr || alpha_i) = 1 ] <= epsilon_i (xx, yy).
+  $
+] <def:rbr>
+
+A union bound over the $k$ rounds shows that round-by-round soundness implies soundness with $beta <= sum_i epsilon_i$. The converse does not hold, and round-by-round soundness is the notion we need after Fiat–Shamir: a prover that makes $Q_i$ random-oracle queries in round $i$ can flip the state with probability at most $sum_i Q_i epsilon_i$, so the security level is about $-log max_i epsilon_i$ @GMW25.
+
+
+== Green path to soundness
+
+In this high level overview, it comes very handy to abstract from the notion of polynomials and think about the protocol as a tree where each level of nodes is a block of points and each edge is a folding operation(see @fig:fri-tree). Over this tree, we can assign at each node a color, either green or red, depending on whether the polynomial is consistent with the code or not. The root of the tree is green if and only if the polynomial is in the code.
+The point of this method is that allows us to change the point of view of the original problem to the following: there exists a path in the graph that leads to a red node? How do the colors propagate?
+
+The answer is well explained in @GMW25 but a short answer is:
++ we have a red leaf if the sampled point is inconsistent with the code
++ red nodes propagates upwards: an incorrect folding will produce two values non consistent with the code.
++ We would ideally want green to propagate upwards as well, but we can only bound a more relaxed property: If all layers of the green subgraph are large enough, then agreement propagates upwards through the green subgraph.
+
+More formally:
+// TODO: insert conditions that include theta bound
+
+== Probabilistic analysis
+
+Let's now go back to
+- both on folding and query rounds
+
+- closer inspection of the probabilities
+
 
 // =====================================================================
 = Implementation and Experiments <sec:implementation>
 // =====================================================================
 
-If your project has a practical component, describe what you built and
-what you measured.
-The README file of your code should include enough information for someone else to
-reproduce your results.
-In the report, you may want to include a short summary of the experimental setup, as follows.
-
-We implemented the protocol in Rust with the `curve25519-dalek` library for elliptic curve arithmetic, and emulated a network with 100ms latency and 100MBps bandwidth using the `tc` tool.
-The experiments were run on an Apple M2 processor with 16GB RAM.
-
-#remark[
-  For more practical projects, be sure to detail any algorithmic optimizations and key architectural decisions you made.
-  You may also want to benchmark different versions of the protocol to evaluate the impact of the optimizations.
-]
-
-Present results with figures or tables, and explain what they mean: whether the result matches what you expect, if anything is surprising, what this means for someone who may want to deploy the technology, etc.
-
-#figure(
-  placement: top,
-  // image("figures/runtime.pdf", width: 70%),
-  rect(width: 70%, height: 4.5cm, stroke: 0.5pt, align(
-    center + horizon,
-    emph[(figure placeholder)],
-  )),
-  caption: [Running time of the protocol as a function of the number of AND gates, in milliseconds.],
-) <fig:runtime>
+// If your project has a practical component, describe what you built and
+// what you measured.
+// The README file of your code should include enough information for someone else to
+// reproduce your results.
+// In the report, you may want to include a short summary of the experimental setup, as follows.
+//
+// We implemented the protocol in Rust with the `curve25519-dalek` library for elliptic curve arithmetic, and emulated a network with 100ms latency and 100MBps bandwidth using the `tc` tool.
+// The experiments were run on an Apple M2 processor with 16GB RAM.
+//
+// #remark[
+//   For more practical projects, be sure to detail any algorithmic optimizations and key architectural decisions you made.
+//   You may also want to benchmark different versions of the protocol to evaluate the impact of the optimizations.
+// ]
+//
+// Present results with figures or tables, and explain what they mean: whether the result matches what you expect, if anything is surprising, what this means for someone who may want to deploy the technology, etc.
+//
+// #figure(
+//   placement: top,
+//   // image("figures/runtime.pdf", width: 70%),
+//   rect(width: 70%, height: 4.5cm, stroke: 0.5pt, align(
+//     center + horizon,
+//     emph[(figure placeholder)],
+//   )),
+//   caption: [Running time of the protocol as a function of the number of AND gates, in milliseconds.],
+// ) <fig:runtime>
 
 // =====================================================================
 = Discussion and Conclusion <sec:conclusion>
 // =====================================================================
 
-Summarise what you did and what you learned. Be honest about limitations:
-what did you not manage to do, what remains unclear, and what would you do
-next with more time? Pointing out weaknesses in your own work is a sign of
-understanding, not of failure.
+// Summarise what you did and what you learned. Be honest about limitations:
+// what did you not manage to do, what remains unclear, and what would you do
+// next with more time? Pointing out weaknesses in your own work is a sign of
+// understanding, not of failure.
 
 // =====================================================================
 //  References (not counted towards the page limit)
@@ -572,12 +630,12 @@ task (reading, writing, implementation, experiments, proofs). Also state
 which parts of the report or code were produced with substantial help from
 AI tools, and how you verified them. For example:
 
-- *Alice:* Sections #ref(<sec:prelim>, supplement: none) and #ref(<sec:security>, supplement: none)\; proof of @thm:and.
-- *Bob:* Implementation and @sec:implementation.
-- *Charlie:* Sections #ref(<sec:intro>, supplement: none) and #ref(<sec:construction>, supplement: none)\; benchmarking scripts.
-- *AI tools:* GPT-6.1 Sol was used to improve the wording of @sec:intro and to check the proof of @thm:and. Claude Opus 5.5 was used to assist with the implementation of @prot:and.
-  All suggestions were checked and edited by us.
-
+// - *Alice:* Sections #ref(<sec:prelim>, supplement: none) and #ref(<sec:security>, supplement: none)\; proof of @thm:and.
+// - *Bob:* Implementation and @sec:implementation.
+// - *Charlie:* Sections #ref(<sec:intro>, supplement: none) and #ref(<sec:construction>, supplement: none)\; benchmarking scripts.
+// - *AI tools:* GPT-6.1 Sol was used to improve the wording of @sec:intro and to check the proof of @thm:and. Claude Opus 5.5 was used to assist with the implementation of @prot:and.
+//   All suggestions were checked and edited by us.
+//
 = Details on Security Analysis <app:security>
 
 Appendices may contain material that supports the main text but is not needed to follow it.

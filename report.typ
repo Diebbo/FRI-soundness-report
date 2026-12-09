@@ -385,48 +385,60 @@ The inherit the properties of IO - namely completeness and soundness adapting th
   caption: [Interaction in an IOPP. In round $i$ the verifier $sans(V)$ sends a random challenge $alpha_i$ and the prover $sans(P)$ answers with an oracle $pi_i$. At the end $sans(V)$ queries only a few positions (highlighted) of the input oracle $yy$ and of $pi_1, dots, pi_k$, and accepts or rejects.],
 ) <fig:iopp>
 
-== Non-Interactive Proofs
-
-Another strenght of the FRI protocol is that it can be made non-interactive using the Fiat-Shamir heuristic. This allows to transform an interactive proof into a non-interactive one by replacing the verifier's random challenges with a hash of the transcript so far. The security of this transformation relies on the random oracle model, where the hash function is modeled as a truly random function.
-
-This transformation is particularly useful in the context of zero-knowledge proofs and verifiable computation, where non-interactive proofs are often more practical and efficient. // add citation
+// == Non-Interactive Proofs
+//
+// Another strenght of the FRI protocol is that it can be made non-interactive using the Fiat-Shamir heuristic. This allows to transform an interactive proof into a non-interactive one by replacing the verifier's random challenges with a hash of the transcript so far. The security of this transformation relies on the random oracle model, where the hash function is modeled as a truly random function.
+//
+// This transformation is particularly useful in the context of zero-knowledge proofs and verifiable computation, where non-interactive proofs are often more practical and efficient. // add citation
 
 == Error Correction Codes
 
-Finally, we address the elephant in the room: the Reed Solomon error correction code.
+Finally, we address the elephant in the room: the Reed Solomon error correction code @RS:ReedSolomon60.
 
-- why do we need them
-- properties of RS
-- what's the rate
-- give an example
+#paragraph[Why do we need them?][
+  Let's step back and ask what FRI is trying to prove. The prover holds a function $f : cal(L) -> FF$, given as a long table of values, and claims that it is the evaluation of a polynomial of low degree. The verifier would like to check this claim, but it can't read the whole table: that would cost as much as doing the work itself. It can only look at a few random entries.
 
-#line(length: 100%)
+  This is where error correcting codes help. If we evaluate low-degree polynomials on a domain much larger than the degree, two different polynomials end up looking very different: they disagree on almost every point. So a cheating prover can't take an honest table and quietly change a couple of values to make the claim true. Either the table is close to an honest one, or it is far from _every_ honest table, and then it is wrong in many places at once, which a few random queries will notice. This is also why FRI is a proof of _proximity_ (@def:IOPP): with few queries we can never tell "exactly a codeword" apart from "a codeword with one value changed", but we can tell "close" apart from "far".
+]
 
-== Security model
+#definition(title: [Reed–Solomon code])[
+  Let $FF$ be a field, $cal(L) subset.eq FF$ an evaluation domain of size $n$ and $d in NN$ a degree bound. The Reed–Solomon code is the set of evaluations over $cal(L)$ of the polynomials of degree less than $d$:
+  $
+    RS[FF, cal(L), d] := {f : cal(L) -> FF : exists hat(f) in FF^(<d)[X], forall x in cal(L), f(x) = hat(f)(x)}.
+  $
+] <def:RS>
 
+We use the hat to tell apart the polynomial $hat(f)$ from the table of its values $f$. In FRI the domain $cal(L)$ is always a multiplicative coset of size $2^k$, the same kind of set we used for the FFT, because that is what makes folding work.
 
-/* State which adversary model you work in (semi-honest, malicious, how many corruptions etc.) and which security definitions you require.
-If you need to specify ideal functionalities, you can use a special environment as in @func:ot.
+#paragraph[Properties.][
+  Three facts about this code are all we need.
+  + *It is linear.* The sum of two polynomials of degree less than $d$ still has degree less than $d$, and so does a multiple of one. So $RS[FF, cal(L), d]$ is a vector space, of dimension $d$ (one coordinate for each coefficient). This is what lets us take random linear combinations of codewords and stay inside the code, as we do when folding.
+  + *Codewords are far apart.* Take two different codewords $f != g$. Their difference is a nonzero polynomial of degree less than $d$, which has at most $d - 1$ roots. So $f$ and $g$ agree on at most $d - 1$ points, and they differ on at least $n - d + 1$ of the $n$ points. This is the best possible for a code of this length and dimension (the Singleton bound), which is why Reed–Solomon codes are so popular.
+  + *Distance to the code.* For any function $f : cal(L) -> FF$, not necessarily a codeword, we measure how far it is from the code by the fraction of points we would have to change to land on a codeword:
+    $
+      Delta(f, cal(C)) := min_(u in cal(C)) (|{x in cal(L) : f(x) != u(x)}|) / n.
+    $
+    This is the $delta$ that shows up in all our soundness bounds. If $delta$ is small, $f$ is "almost" a low-degree polynomial; if $delta$ is large, many of its values are wrong no matter which polynomial the prover had in mind.
+]
 
-#functionality[Oblivious transfer $cF_"OT"$][
-  The functionality interacts with a sender $PP(S)$, a receiver $PP(R)$,
-  and the adversary $Sim$.
-  - On input $(sans("send"), m_0, m_1)$ from $PP(S)$, where
-    $m_0, m_1 in bits^ell$, store $(m_0, m_1)$ and ignore further
-    $sans("send")$ messages.
-  - On input $(sans("choose"), b)$ from $PP(R)$, where $b in bits$,
-    store $b$ and ignore further $sans("choose")$ messages.
-  - Once both $(m_0, m_1)$ and $b$ are stored, send $(sans("output"), m_b)$
-    to $PP(R)$.
-] <func:ot>
+#paragraph[The rate.][
+  The _rate_ of the code is the ratio between the information we encode and the length of the table:
+  $
+    rho := d / n.
+  $
+  You can think of $1 \/ rho$ as the _blowup factor_: the polynomial has $d$ coefficients but we store $n = d \/ rho$ values. In terms of rates, fact 2 says that two different codewords differ on more than a $1 - rho$ fraction of the points. So a smaller rate means more redundancy and codewords that are further apart, which makes cheating easier to catch, but it also means a longer table that the prover has to compute and commit to. FRI is usually run with $rho$ between $1\/2$ and $1\/16$, and this is the knob we turn to trade prover time for proof size.
 
-#definition(title: [IND-XYZ Security of Functional Encryption])[
-  A functional encryption scheme satisfies IND-XYZ security if no PPT adversary can distinguish between a real ciphertext and one that decrypts to some fixed function of the letters X, Y and Z.
-] <def:FE>
+  Two thresholds on the distance come up again and again. Up to $(1 - rho) \/ 2$, the _unique decoding radius_, a function is close to at most one codeword, so "the codeword the prover had in mind" is well defined. Up to $1 - sqrt(rho)$, the _Johnson bound_, a function can be close to several codewords, but only to a few of them. The bounds we use in @sec:security are proven up to the Johnson bound.
+]
 
-#remark[
-  The above definition may be incorrect.
-] */
+@fig:rs-example shows a small Reed–Solomon code over $FF_17$ with rate $1\/4$: two codewords that agree on a single point, and a table at distance $1\/8$ from the code. We work through this example in @app:rs-example.
+
+#import "figures/rs-example.typ": rs-example-figure
+#figure(
+  rs-example-figure(accent: protcolor),
+  caption: [Reed–Solomon codewords over $FF_17$ with $cal(L) = chevron.l 2 chevron.r$, $n = 8$ and $d = 2$ (rate $1\/4$).], //  The table $f'$ is $f$ with one value changed: it is not a codeword, but it is very close to $f$. The other codeword $g$ agrees with $f$ only at $x = 1$; the shaded cells are the $7$ positions where they differ.],
+) <fig:rs-example>
+
 
 // =====================================================================
 = The Construction <sec:construction>
@@ -435,7 +447,7 @@ If you need to specify ideal functionalities, you can use a special environment 
 
 The genious of the FRI protocol (and more in general of the FFT) is the ability to fold a polynomial of degree $d$ into a polynomial of degree $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we chose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree $d$ and outputs a new polynomial $g$ of degree $d/2$ defined as follows:
 $
-  g(x) = f_e(x^2) + alpha f_o(x^2)
+  g(x) = f_e (x^2) + alpha f_o (x^2)
 $
 
 Let us now define the Block and Folding operation more formally:
@@ -565,54 +577,38 @@ More formally:
 
 == Probabilistic analysis
 
-Let's now try to formalize what we have discussed in the previous step:
+Now we turn the coloring picture into actual probabilities. Following @def:rbr, we need two things: a state function, and for every round a bound on the probability that the verifier's message flips the state from $0$ to $1$. We start with the folding rounds and leave the query round for the next subsection.
 
 #let Powers = "Powers"
 #let emca = $epsilon^"mca"$
 
-#paragraph[Notation.][
-  For a function $f : cal(L) -> FF$ and a set $S subset.eq cal(L)$ we write $f[S]$ for the restriction of $f$ to $S$, so $f[S] = u[S]$ means that $f$ and $u$ agree on every point of $S$. We write $Delta(f, cal(C)) := min_(u in cal(C)) |{x in cal(L) : f(x) != u(x)}| \/ |cal(L)|$ for the relative distance of $f$ from the code $cal(C)$, and $S^m := {x^m : x in S}$.
-]
+Two pieces of notation will save us a lot of words. For a function $f : cal(L) -> FF$ and a set $S subset.eq cal(L)$, we write $f[S]$ for $f$ restricted to $S$, so "$f[S] = u[S]$" just means that $f$ and $u$ agree on every point of $S$. We also write $S^m := {x^m : x in S}$ for the set of points that $S$ folds onto.
 
 === Folding rounds
 
-The key observation is that folding is nothing more than a _random linear combination_. Fix $f : cal(L) -> FF$ and, for every $y in cal(L)^m$, write the interpolating polynomial of @def:folding in coefficient form,
-$
-  hat(p)_(f,y)(X) = sum_(j=1)^m f_j (y) X^(j-1).
-$
-This defines $m$ functions $f_1, ..., f_m : cal(L)^m -> FF$, where $f_j$ maps $y$ to the $j$-th coefficient of $hat(p)_(f,y)$. Evaluating at $X = alpha$ gives
-$
-  fold(f, m, alpha) = sum_(j=1)^m alpha^(j-1) dot f_j.
-$
-For $m = 2$ these are exactly the even and odd parts of the FFT: $f_1 = f_e$ and $f_2 = f_o$, and we recover $fold(f, 2, alpha)(x^2) = f_e (x^2) + alpha f_o (x^2)$. So the folding challenge $alpha$ selects the vector of coefficients $(1, alpha, ..., alpha^(m-1))$. Following @GMW25, we give this distribution a name.
-
-#definition(title: [Powers proximity generator])[
-  Let $m in NN$. The _Powers_ generator is the randomized algorithm that, on input a uniform $r <- FF$, outputs
+#paragraph[Step 1: folding is a random linear combination.][
+  Let's look at @def:folding once more. For every $y in cal(L)^m$ the block polynomial $hat(p)_(f,y)$ has degree less than $m$, so we can write it through its coefficients, $hat(p)_(f,y)(X) = sum_(j=1)^m f_j (y) X^(j-1)$. Reading the $j$-th coefficient for every $y$ gives us $m$ functions $f_1, ..., f_m : cal(L)^m -> FF$, and evaluating at the challenge $alpha$ gives
   $
-    Powers(m; r) := (1, r, r^2, ..., r^(m-1)) in FF^m.
+    fold(f, m, alpha) = f_1 + alpha f_2 + alpha^2 f_3 + dots + alpha^(m-1) f_m.
   $
-] <def:powers>
+  For $m = 2$ this is something we have already seen in the FFT: $f_1$ and $f_2$ are the even and odd parts, and the fold is $f_e + alpha f_o$. So folding is just a linear combination of $m$ functions, with random coefficients $(1, alpha, ..., alpha^(m-1))$. @GMW25 call this way of picking the coefficients the $Powers$ generator (their Definition 2.3).
+]
 
-A random linear combination is useful because of _mutual correlated agreement_: if the combination agrees with the code on some large set $S$, then, with high probability over the coefficients, every single $f_j$ agrees with the code on the very same set $S$. The word _correlated_ refers to the fact that the agreement set is shared: we do not only learn that each $f_j$ is close to the code, but that all of them are close on the same points.
+#paragraph[Step 2: what a random combination guarantees.][
+  Why is a random linear combination useful? Imagine that some of the $f_j$ are far from the code. If we add them up with random coefficients, it would be very unlucky for the errors to cancel out and give something that looks like a codeword. _Mutual correlated agreement_ (Definition 2.2 of @GMW25) makes this precise, and makes it stronger in one important way: if the combination agrees with a codeword on a large set $S$, then, except with a small probability $emca$ over the coefficients, every single $f_j$ agrees with a codeword on _the same_ set $S$. "Correlated" refers exactly to this shared set. The bad event that $emca$ bounds is therefore:
+  - $S$ is large, i.e. $|S| >= (1 - gamma) n$ for a distance parameter $gamma$,
+  - the combination agrees with a codeword on $S$,
+  - but some $f_j$ agrees with _no_ codeword on $S$.
 
-#definition(title: [Mutual correlated agreement])[
-  Let $cal(C) := RS[FF, cal(L), d]$ and $n := |cal(L)|$. A generator $sans("Gen")$ is a _proximity generator for $cal(C)$ with mutual correlated agreement_ with error $emca$ if for every $f_1, ..., f_m : cal(L) -> FF$ and every $gamma in [0, 1]$:
-  $
-    Pr_((r_1, ..., r_m) <- sans("Gen")(m)) [ exists S subset.eq cal(L) "s.t." cases(
-        delim: #none,
-        |S| >= (1 - gamma) dot n,
-        and exists u in cal(C)\, u[S] = sum_(j=1)^m r_j dot f_j [S],
-        and exists j in [m]\, forall u' in cal(C)\, u'[S] != f_j [S],
-      ) ] <= emca (cal(C), m, gamma).
-  $
-] <def:mca>
+  For Reed–Solomon codes and the $Powers$ generator, $emca$ has been bounded explicitly (Lemma 2.4 of @GMW25, from @BCH25). We won't need the formula, only the fact that it is tiny as long as $gamma$ stays below the Johnson bound $1 - sqrt(rho)$, and that it grows with the folding factor $m$.
+]
 
-The three conditions read: $S$ is large; the combination agrees with a codeword on $S$; but at least one $f_j$ agrees with _no_ codeword on $S$. This is the bad event, where the combination looks closer to the code than its parts. For Reed–Solomon codes, the $Powers$ generator has mutual correlated agreement with an explicit error $emca (cal(C), m, gamma)$ that is small for every $gamma$ up to the Johnson bound $1 - sqrt(rho)$ and grows linearly in $m - 1$ (see Lemma 2.4 of @GMW25). In what follows, we only use $emca$ as a black box.
-
-We can now state the lemma that does the heavy lifting in the folding rounds. Informally, it says that folding with a random challenge does not make a function closer to the code: except with probability $emca$, every large set on which the fold agrees with the code comes from a set on which $f$ itself already agreed with the code.
+#paragraph[Step 3: folding doesn't make things look better.][
+  Translated back to folding, the previous step gives the lemma that does all the work in the folding rounds.
+]
 
 #lemma(title: [Folding preserves agreement sets; Lemma 5.1 of @GMW25])[
-  Let $m in NN$, let $cal(L) subset.eq FF$ be a multiplicative coset with $m$ dividing $|cal(L)|$, and let $d >= m$ with $m$ dividing $d$. Let $cal(C)_0 := RS[FF, cal(L), d]$ and $cal(C)_1 := RS[FF, cal(L)^m, d\/m]$. If $Powers$ has mutual correlated agreement with error $emca$, then for every $f : cal(L) -> FF$ and every $gamma in [0, 1]$:
+  Let $cal(L)$ be a multiplicative coset, $m$ a folding factor dividing both $|cal(L)|$ and $d$, $cal(C)_0 := RS[FF, cal(L), d]$ and $cal(C)_1 := RS[FF, cal(L)^m, d\/m]$. For every $f : cal(L) -> FF$ and every $gamma in [0, 1]$,
   $
     Pr_(r <- FF) [ exists S subset.eq cal(L) "s.t." cases(
         delim: #none,
@@ -623,54 +619,100 @@ We can now state the lemma that does the heavy lifting in the folding rounds. In
   $
 ] <lem:fold-agreement>
 
-// #proof[
-//   Write $fold(f, m, r) = sum_(j=1)^m r^(j-1) f_j$ as above. With $S' := S^m subset.eq cal(L)^m$, the first two conditions are exactly the first two conditions of @def:mca for the code $cal(C)_1$, the functions $f_1, ..., f_m$ and the coefficients $Powers(m; r)$. The two events differ only in the third condition: here we have
-//   $
-//     (star) quad forall u in cal(C)_0, quad u[S] != f[S],
-//   $
-//   while @def:mca has
-//   $
-//     (star star) quad exists j in [m], forall u' in cal(C)_1, quad u'[S^m] != f_j [S^m].
-//   $
-//   If $(star)$ implies $(star star)$, then the event of the lemma is contained in the bad event of @def:mca, and the bound follows. We prove the contrapositive. Suppose that for every $j in [m]$ there is a codeword $u_j in cal(C)_1$, with polynomial $hat(u)_j$ of degree less than $d\/m$, such that $u_j [S^m] = f_j [S^m]$. Define
-//   $
-//     hat(g)(X) := sum_(j=1)^m hat(u)_j (X^m) dot X^(j-1).
-//   $
-//   Its degree is at most $m (d\/m - 1) + (m - 1) = d - 1$, so its evaluation $g$ on $cal(L)$ lies in $cal(C)_0$. For every $x in S$ we have $x^m in S^m$ and $x in block(cal(L), m, x^m)$, therefore
-//   $
-//     hat(g)(x) = sum_(j=1)^m f_j (x^m) dot x^(j-1) = hat(p)_(f, x^m)(x) = f(x).
-//   $
-//   Hence $g[S] = f[S]$, which contradicts $(star)$.
-// ]
+In words: except with probability $emca$, whenever the fold agrees with the code on a large set, $f$ already agreed with the code on the set above it. Folding can't make a bad function look good.
 
-The proof also explains the condition $d >= m$ and why the rate does not change: $cal(C)_0$ and $cal(C)_1$ both have rate $rho = d \/ |cal(L)|$, and a degree $< d$ polynomial is the same thing as $m$ polynomials of degree $< d\/m$ in $X^m$, interleaved by the powers $1, X, ..., X^(m-1)$.
+Why is this true? Suppose the fold agrees with a codeword on $S^m$. Since the fold is $f_1 + r f_2 + dots + r^(m-1) f_m$, mutual correlated agreement tells us that, except with probability $emca$, each $f_j$ agrees with some codeword $u_j in cal(C)_1$ on $S^m$. Now we glue the $u_j$ back together, exactly like the FFT glues the even and odd parts:
+$
+  hat(g)(X) := hat(u)_1 (X^m) + X dot hat(u)_2 (X^m) + dots + X^(m-1) dot hat(u)_m (X^m).
+$
+Each $hat(u)_j$ has degree less than $d\/m$, so $hat(g)$ has degree less than $d$ and is a codeword of $cal(C)_0$. On every $x in S$ it computes $sum_j f_j (x^m) x^(j-1) = hat(p)_(f, x^m)(x) = f(x)$, so $f$ agrees with a codeword on $S$. The full proof is in @app:security.
 
-#paragraph[State function and folding error.][
-  Fix the tradeoff parameter $theta in [0, 1]$. We say that a layer $W subset.eq cal(L)_i$ is _large enough_ if $|W| >= (1 - theta) dot |cal(L)_i|$. The empty transcript has state $1$ if and only if $f_0 in cal(C)_0$. In folding round $i in [k]$ the transcript is $tr = (alpha_1, f_1, ..., alpha_(i-1), f_(i-1))$ and the verifier sends $alpha_i <- FF$. If $State_theta (f_0, tr) = 0$, we set $State_theta (f_0, tr || alpha_i) = 1$ if and only if there exists $S subset.eq cal(L)_(i-1)$ such that
-  + $|S^(m_i)| >= (1 - theta) dot |cal(L)_i|$: the green layer is large enough;
-  + there is $u' in cal(C)_i$ with $fold(f_(i-1), m_i, alpha_i)[S^(m_i)] = u'[S^(m_i)]$: the honest fold agrees with the code on it;
-  + for every $u in cal(C)_(i-1)$, $u[S] != f_(i-1)[S]$: this agreement does not propagate upwards.
+#paragraph[Step 4: the state function.][
+  Now we can define when the state flips during folding. Recall the relaxed ideal property from @sec:security: if all green layers are large enough, agreement should propagate upwards. We fix the tradeoff parameter $theta in [0, 1]$ and call a set $W subset.eq cal(L)_i$ _large enough_ if $|W| >= (1 - theta) |cal(L)_i|$. The empty transcript has state $1$ exactly when $f_0 in cal(C)_0$. In round $i$, the state goes from $0$ to $1$ when the challenge $alpha_i$ produces an _exploitable_ fold, i.e. when there is a set $S subset.eq cal(L)_(i-1)$ such that
+  + $S^(m_i)$ is large enough: $|S^(m_i)| >= (1 - theta) |cal(L)_i|$;
+  + the honest fold $fold(f_(i-1), m_i, alpha_i)$ agrees with a codeword of $cal(C)_i$ on $S^(m_i)$;
+  + but $f_(i-1)$ agrees with no codeword of $cal(C)_(i-1)$ on $S$, so the agreement got stuck and did not travel up.
 
-  In other words, the state flips exactly when $alpha_i$ produces an _exploitable_ fold, one that breaks the relaxed ideal property of the previous section. The three conditions are, word for word, the event of @lem:fold-agreement applied to $f = f_(i-1)$, $m = m_i$, $cal(L) = cal(L)_(i-1)$ and $gamma = theta$. Therefore
+  These are precisely the three conditions of @lem:fold-agreement, with $f = f_(i-1)$, $m = m_i$ and $gamma = theta$. So we can read off the error directly:
   $
-    Pr_(alpha_i) [ State_theta (f_0, tr) = 0 and State_theta (f_0, tr || alpha_i) = 1 ] <= emca (cal(C)_i, m_i, theta) =: epsilon_i^"fold".
+    epsilon_i^"fold" := emca (cal(C)_i, m_i, theta).
   $
-  Note that $epsilon_i^"fold"$ does not depend on the distance $delta := Delta(f_0, cal(C)_0)$: it is a constant set by $theta$. Smaller values of $theta$ give a smaller $emca$, so the folding rounds would like $theta$ as small as possible. The query round will push in the opposite direction.
 ]
 
-- For query round we split into cases and copy the image of the error parameters.
-// NOTE: add to the introduction the concept of mutual correlated agreement
-// try to explain the formula
+Two things are worth noticing. First, the folding error does not depend on how far $f_0$ is from the code: a far function doesn't make folding any riskier for the verifier, it is always the same constant. Second, that constant is controlled by $theta$, and a smaller $theta$ means a smaller $emca$. So the folding rounds would like $theta$ to be small. As we will see now, the query round wants exactly the opposite.
+
+=== Query round
+
+Let's recall what the verifier does at the very end. The prover has sent all the folded functions $f_1, ..., f_k$. The verifier reads the last one, $f_k$, in full. Then it picks $t$ random points $s_1, ..., s_t in cal(L)_0$, and for each of them it walks down the folding tree of @fig:fri-tree. At every level it reads one block and checks that this block really folds into the value the prover wrote one level below.
+
+This is the last thing that happens in the protocol, so the state function doesn't get to choose anything here. The full transcript property forces it: after the queries, the state is $1$ exactly when the verifier accepts. The question we have to answer is therefore very concrete:
+
+#align(
+  center,
+)[_If the state is still $0$ before the queries, how likely is it that the verifier accepts?_]
+
+We answer it in three steps. Throughout, $delta := Delta(f_0, cal(C)_0)$ is how far the initial function is from the code.
+
+#paragraph[Step 0: two simplifications.][
+  First, if $f_k$ is not a codeword the verifier rejects whatever points it picks, so the prover can't win that way. We can assume $f_k in cal(C)_k$.
+
+  Second, the $t$ queries are independent and uniform, and once they are sampled the prover can't change anything. So if $p$ is the probability that _one_ random query passes all its checks, then all $t$ of them pass with probability $p^t$. From now on we only need to bound $p$, i.e. we look at a single query.
+]
+
+#paragraph[Step 1: the green layers.][
+  Call a point $z in cal(L)_0$ _good_ if the walk that starts from $z$ passes every check, and let $W_0$ be the set of good points. Then $p = |W_0| \/ |cal(L)_0|$. Now push the good points down the tree: $W_1 := W_0^(m_1)$ is the set of points that good walks visit at level $1$, $W_2 := W_1^(m_2)$ the ones at level $2$, and so on until $W_k$. These are exactly the green layers we talked about in the previous section. Two facts about them are all we need.
+
+  + *On the green layers the prover was honest.* Every point of $W_i$ was visited by some good walk, and that walk checked that $f_i$ matches the honest fold there. So $f_i = fold(f_(i-1), m_i, alpha_i)$ on all of $W_i$ (Claim 5.3 of @GMW25).
+  + *Going up, the green part can only get thinner.* Take a point $y$ at level $i$ that is not green. All the walks that reach $y$ come from one of the $m_i$ points of its block, so none of those points can be green either: a red node makes its whole block above it red. Counting, $|W_(i-1)| <= m_i |W_i|$, and since $|cal(L)_(i-1)| = m_i |cal(L)_i|$ too,
+    $
+      (|W_(i-1)|) / (|cal(L)_(i-1)|) <= (|W_i|) / (|cal(L)_i|).
+    $
+    Applying this level after level, the fraction of green points at the top is at most the fraction at any level below (Claim 5.4 of @GMW25).
+]
+
+#paragraph[Step 2: two cases.][
+  Here the parameter $theta$ comes back. We ask whether every green layer is large, i.e. covers at least a $(1 - theta)$ fraction of its level.
+
+  *Case A: some layer is small.* Say $|W_i| < (1 - theta) |cal(L)_i|$ for some $i$. By fact 2 the top layer is small as well, so $p = |W_0| \/ |cal(L)_0| < 1 - theta$. In other words, the prover messed up so badly at level $i$ that a random query sees it with probability more than $theta$. Note that we didn't even use the distance $delta$ here.
+
+  *Case B: every layer is large.* This is where our choice of state function from the folding rounds comes in. The state is still $0$, which means that no folding round was exploitable: whenever the honest fold of $f_(i-1)$ agreed with a codeword on a large set $S^(m_i)$, the function $f_(i-1)$ itself already agreed with a codeword on $S$. We use this from the bottom of the tree to the top.
+  - At level $k$, $f_k$ is a codeword, so it trivially agrees with a codeword on $W_k$.
+  - At level $k - 1$, fact 1 says that the honest fold of $f_(k-1)$ equals $f_k$ on $W_k$. So the honest fold agrees with a codeword on $W_k = W_(k-1)^(m_k)$, which is large. Since round $k$ was not exploitable, take $S = W_(k-1)$: $f_(k-1)$ agrees with some codeword $u_(k-1) in cal(C)_(k-1)$ on $W_(k-1)$.
+  - Now the same argument works one level up, with $u_(k-1)$ in the role of $f_k$, and so on.
+
+  At the top we get a codeword $u_0 in cal(C)_0$ that agrees with $f_0$ on all of $W_0$ (Claim 5.5 of @GMW25). But $f_0$ is $delta$-far from _every_ codeword, so it agrees with $u_0$ on at most $(1 - delta) |cal(L)_0|$ points. Hence $p <= 1 - delta$.
+]
+
+#paragraph[Putting it together.][
+  In both cases $p <= max{1 - theta, 1 - delta}$, so with $t$ queries
+  $
+    epsilon^"qry" (delta) = (max{1 - theta, 1 - delta})^t = (1 - min{theta, delta})^t.
+  $
+  To get a feeling for the numbers, take $theta = 0.3$ and a cheating prover with $delta = 0.5$. Each query catches it with probability at least $min{theta, delta} = 0.3$, so the prover survives $t$ queries with probability at most $0.7^t$. To push this below $2^(-100)$ we need $t >= 100 \/ log_2(1\/0.7) approx 194.3$, i.e. $195$ queries.
+]
+
+The example also shows the other side of the tradeoff. In the folding rounds we wanted $theta$ as small as possible, because $emca(cal(C)_i, m_i, theta)$ gets smaller with $theta$. In the query round, instead, $theta$ is a cap on how much a single query can help: even if $f_0$ is very far from the code, one query never catches the prover with probability more than $theta$. A small $theta$ therefore means many more queries, and so a longer proof. In practice we take $theta$ as large as we can while $emca$ stays negligible, which with the bound of Lemma 2.4 of @GMW25 means somewhere below the Johnson bound $1 - sqrt(rho)$.
+// TODO: cite the johnson bound
+
+#figure(
+  image("./images/errors-comparison.png", width: 70%),
+  caption: [Tradeoff between the folding error $emca$ and the query error $epsilon^"qry"$ as a function of $theta$.],
+) <fig:tradeoff>
+
+Last, the full transcript property holds for free. If the state is still $0$ after the queries, then either $f_k$ is not a codeword or some check failed, and in both cases the verifier rejects. Collecting the folding rounds and the query round gives the main theorem of @GMW25.
+
+#theorem(title: [Round-by-round soundness of FRI; Theorem 5.2 of @GMW25])[
+  Assume $Powers$ has mutual correlated agreement with error $emca$. For every $theta in [0, 1]$, FRI has round-by-round soundness with errors
+  $
+    epsilon_i^"fold" (delta) = emca (cal(C)_i, m_i, theta) quad (i in [k]), quad quad epsilon^"qry" (delta) = (1 - min{theta, delta})^t,
+  $
+  where $delta := Delta(f_0, cal(C)_0)$ for every initial function $f_0 in.not cal(C)_0$.
+] <thm:fri-rbr>
 
 
-- maybe state the full proof? does it make sense?
-
-
-
-
-// =====================================================================
-= Implementation and Experiments <sec:implementation>
-// =====================================================================
+// // =====================================================================
+// = Implementation and Experiments <sec:implementation>
+// // =====================================================================
 
 // If your project has a practical component, describe what you built and
 // what you measured.
@@ -733,27 +775,57 @@ AI tools, and how you verified them. For example:
 // - *AI tools:* GPT-6.1 Sol was used to improve the wording of @sec:intro and to check the proof of @thm:and. Claude Opus 5.5 was used to assist with the implementation of @prot:and.
 //   All suggestions were checked and edited by us.
 //
+= A Reed–Solomon Example <app:rs-example>
+
+Let's work in $FF_17$. Since $17 - 1 = 16$, the multiplicative group has a subgroup of order $8$, generated by $omega = 2$ (indeed $2^4 = 16 = -1$, so $2^8 = 1$). We take
+$
+  cal(L) = {1, 2, 4, 8, 16, 15, 13, 9}, quad n = 8,
+$
+and degree bound $d = 2$, i.e. lines. The rate is $rho = 2\/8 = 1\/4$. The polynomial $hat(f)(X) = 3 + X$ gives the codeword
+$
+  f = (4, 5, 7, 11, 2, 1, 16, 12),
+$
+where we reduced modulo $17$ (for example $f(16) = 19 = 2$). Two different lines meet in at most one point, so any other codeword differs from $f$ in at least $7$ of the $8$ positions, exactly the bound $n - d + 1$ from @def:RS and the properties after it. For instance, the line $hat(g)(X) = 2 + 2X$ goes through the same point $(1, 4)$ and nowhere else (see @fig:rs-example).
+
+Now suppose a cheating prover changes the first value from $4$ to $0$. The new table $f'$ is no longer a codeword, but it is at distance $Delta(f', cal(C)) = 1\/8$ from the code, below the unique decoding radius $(1 - 1\/4)\/2 = 3\/8$, so $f$ is still the only codeword close to it. A verifier that queries a random point only sees the change with probability $1\/8$, and that is fine: FRI only promises to reject functions that are _far_ from the code. A prover that wants to pass off a table that has nothing to do with a line, say one at distance $delta = 3\/4$, has to get past checks that fail on most points, and that is what the soundness analysis of @sec:security quantifies.
+
 = Details on Security Analysis <app:security>
 
-Appendices may contain material that supports the main text but is not needed to follow it.
-E.g. full security or correctness proofs of results that are only sketched in the main text, additional experiments, or details of security games.
-Everything that is needed to understand the core contributions of the project should appear in the main text.
+#paragraph[Proof of @lem:fold-agreement.][
+  Write $fold(f, m, r) = sum_(j=1)^m r^(j-1) f_j$ as in @sec:security. With $S' := S^m subset.eq cal(L)^m$, the first two conditions of the lemma are exactly the first two conditions of mutual correlated agreement (Definition 2.2 of @GMW25) for the code $cal(C)_1$, the functions $f_1, ..., f_m$ and the coefficients $Powers(m; r)$. The two events differ only in the third condition: the lemma has
+  $
+    (star) quad forall u in cal(C)_0, quad u[S] != f[S],
+  $
+  while mutual correlated agreement has
+  $
+    (star star) quad exists j in [m], forall u' in cal(C)_1, quad u'[S^m] != f_j [S^m].
+  $
+  If $(star)$ implies $(star star)$, the event of the lemma is contained in the bad event of mutual correlated agreement, and the bound follows. We prove the contrapositive. Suppose that for every $j in [m]$ there is $u_j in cal(C)_1$, with polynomial $hat(u)_j$ of degree less than $d\/m$, such that $u_j [S^m] = f_j [S^m]$. Define
+  $
+    hat(g)(X) := sum_(j=1)^m hat(u)_j (X^m) dot X^(j-1).
+  $
+  Its degree is at most $m (d\/m - 1) + (m - 1) = d - 1$, so its evaluation $g$ on $cal(L)$ lies in $cal(C)_0$. For every $x in S$ we have $x^m in S^m$ and $x in block(cal(L), m, x^m)$, therefore
+  $
+    hat(g)(x) = sum_(j=1)^m f_j (x^m) dot x^(j-1) = hat(p)_(f, x^m)(x) = f(x).
+  $
+  Hence $g[S] = f[S]$, which contradicts $(star)$. #h(1fr) $square$
+]
 
-= Additional Benchmarks <app:benchmarks>
-
-#show figure.where(kind: table): set figure.caption(position: top)
-#figure(
-  caption: [Additional benchmarks for the OT protocol],
-  table(
-    columns: 4,
-    align: right,
-    stroke: none,
-    table.hline(stroke: 0.8pt),
-    table.header[AND gates][Time (ms)][Comm. (KB)][Rounds],
-    table.hline(stroke: 0.5pt),
-    [$10^3$], [12.1], [32], [4],
-    [$10^4$], [98.7], [320], [4],
-    [$10^5$], [991.0], [3200], [4],
-    table.hline(stroke: 0.8pt),
-  ),
-)
+// = Additional Benchmarks <app:benchmarks>
+//
+// #show figure.where(kind: table): set figure.caption(position: top)
+// #figure(
+//   caption: [Additional benchmarks for the OT protocol],
+//   table(
+//     columns: 4,
+//     align: right,
+//     stroke: none,
+//     table.hline(stroke: 0.8pt),
+//     table.header[AND gates][Time (ms)][Comm. (KB)][Rounds],
+//     table.hline(stroke: 0.5pt),
+//     [$10^3$], [12.1], [32], [4],
+//     [$10^4$], [98.7], [320], [4],
+//     [$10^5$], [991.0], [3200], [4],
+//     table.hline(stroke: 0.8pt),
+//   ),
+// )

@@ -282,26 +282,15 @@
 = Introduction <sec:intro>
 // =====================================================================
 
-- what is the problem? Interactive Proof of Proximity (IPPs) are a class of protocols that allow a prover to convince a verifier that a function is close to a low-degree polynomial, without revealing the polynomial itself. The FRI protocol is an efficient IPP that has applications in zero-knowledge proofs and verifiable computation.
-- state of the art
-- building block for a SNARK
+// - what is the problem? Interactive Proof of Proximity (IPPs) are a class of protocols that allow a prover to convince a verifier that a function is close to a low-degree polynomial, without revealing the polynomial itself. The FRI protocol is an efficient IPP that has applications in zero-knowledge proofs and verifiable computation.
+// - state of the art
+// - building block for a SNARK
 
-// Explain the problem you studied and why it is interesting. Give the reader
-// enough context to understand what follows, and then state concretely what
-// the project does. A good introduction answers three questions:
-// _What is the problem? Why does it matter? What did you do about it?_
-//
-// For example, secure two-party computation allows two parties $PA$ and $PB$
-// holding inputs $x$ and $y$ to learn $f(x,y)$ without revealing anything
-// else~@FOCS:Yao86 @STOC:GolMicWig87. Modern protocols are practical for many
-// applications~@EvansKolesnikovRosulek18, but ...
-//
-// #paragraph[Contributions.][
-//   List what the report contains, for example, as a short list with
-//   pointers to the relevant sections, e.g.
-// ]
-// - We present the protocol of~@C:IKNP03, run it backwards, and prove it secure against the _Italian adversary_, who spends too much time thinking about hand gestures to learn anything useful.
-// - We implement the OT protocol in Rust and observe that, when running over a network that passes through the Friday bar, a receiver almost always forgets which message it asked for (@sec:implementation).
+Nowadays, were it's more and more difficult to distinguish information from AI slop, it's important to have a tool to assert your yourselft that a piece of information is correct. The FRI protocol is a tool that allows to do that in a very efficient way, and it has been used in many applications, such as zero-knowledge proofs and verifiable computation.
+
+FRI, or Fast Reed-Solomon Interactive Oracle Proof of Proximity, is a protocol that allows a prover to convince a verifier that a function is close to a low-degree polynomial, without revealing the polynomial itself. The protocol is based on the idea of folding polynomials, which allows to reduce the degree of the polynomial at each round of the protocol.
+
+//TODO: fact about snark and stark
 
 // =====================================================================
 = Preliminaries <sec:prelim>
@@ -572,10 +561,8 @@ The answer is well explained in @GMW25 but a short answer is:
 + red nodes propagates upwards: an incorrect folding will produce two values non consistent with the code.
 + We would ideally want green to propagate upwards as well, but we can only bound a more relaxed property: If all layers of the green subgraph are large enough, then agreement propagates upwards through the green subgraph.
 
-More formally:
-// TODO: insert conditions that include theta bound
 
-== Probabilistic analysis
+== Probabilistic analysis <sec:prob-analysis>
 
 Now we turn the coloring picture into actual probabilities. Following @def:rbr, we need two things: a state function, and for every round a bound on the probability that the verifier's message flips the state from $0$ to $1$. We start with the folding rounds and leave the query round for the next subsection.
 
@@ -744,10 +731,11 @@ Last, the full transcript property holds for free. If the state is still $0$ aft
 = Discussion and Conclusion <sec:conclusion>
 // =====================================================================
 
-// Summarise what you did and what you learned. Be honest about limitations:
-// what did you not manage to do, what remains unclear, and what would you do
-// next with more time? Pointing out weaknesses in your own work is a sign of
-// understanding, not of failure.
+During this project, I had the chance to push my understeanding of some topics that I had already seen in class, and to learn some new ones.
+I learned about the FRI protocol, which is a very interesting protocol that allows to prove that a function is close to a Reed-Solomon code. I also learned about the notion of round-by-round soundness, which is a very useful notion that allows to analyze the security of the protocol in a more fine-grained way.
+I fund very interesting the the whole experience of mixing self-study and reading papers, that overlaps with topics I've covered in class. This is what keeps my passion for research and
+curiosity alive.
+My biggest limitation was the lack proof techniques and error correction background. Nevertheless, I had the right toolkit to verify formal steps written in the paper and to follow along the lines.
 
 // =====================================================================
 //  References (not counted towards the page limit)
@@ -764,16 +752,9 @@ Last, the full transcript property holds for free. If the state is still $0$ aft
 = Contributions and Use of AI Tools (Mandatory) <sec:contributions>
 // =====================================================================
 
-State what each group member contributed, for example by section or by
-task (reading, writing, implementation, experiments, proofs). Also state
-which parts of the report or code were produced with substantial help from
-AI tools, and how you verified them. For example:
-
-// - *Alice:* Sections #ref(<sec:prelim>, supplement: none) and #ref(<sec:security>, supplement: none)\; proof of @thm:and.
-// - *Bob:* Implementation and @sec:implementation.
-// - *Charlie:* Sections #ref(<sec:intro>, supplement: none) and #ref(<sec:construction>, supplement: none)\; benchmarking scripts.
-// - *AI tools:* GPT-6.1 Sol was used to improve the wording of @sec:intro and to check the proof of @thm:and. Claude Opus 5.5 was used to assist with the implementation of @prot:and.
-//   All suggestions were checked and edited by us.
+Diego did all of the work.
+*AI tools:* Claude Code (Opus 5.5) was used to improve the wording of @sec:prob-analysis, create diagrams and to polish the writing of the report.
+All suggestions were personally checked.
 //
 = A Reed–Solomon Example <app:rs-example>
 

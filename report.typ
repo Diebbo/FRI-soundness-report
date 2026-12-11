@@ -383,7 +383,7 @@ They inherit the properties of IOPs, namely completeness and soundness, adapting
 //
 // This transformation is particularly useful in the context of zero-knowledge proofs and verifiable computation, where non-interactive proofs are often more practical and efficient. // add citation
 
-== Er?or-Corre?ti?g Codes
+== Er?or-Corre?ti?g Codes <sec:error-correcting-codes>
 
 Finally, we address the elephant in the room: the Reed–Solomon error-correcting code @RS:ReedSolomon60.
 
@@ -753,8 +753,8 @@ My biggest limitation was the lack of background in proof techniques and error-c
 // =====================================================================
 
 Diego did all of the work.
-*AI tools:* Claude Code (Opus 5.5) was used to improve the wording of @sec:prob-analysis, to create diagrams, and to polish the writing of the report.
-All suggestions were personally checked.
+*AI tools:* Claude Code (Opus 5.5) was used to improve the wording of @sec:prob-analysis and @sec:error-correcting-codes, to create diagrams, and to polish the writing of the report.
+All suggestions were personally and carefully checked.
 //
 = A Reed–Solomon Example <app:rs-example>
 

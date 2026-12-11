@@ -250,8 +250,7 @@
 #align(center, text(size: 10pt, weight: "bold")[Abstract])
 #pad(x: 3em, text(size: 10pt)[
   #set par(first-line-indent: 0pt)
-  A short summary (roughly 100--200 words) of the problem you studied, what you did, and the main outcome. Write this last.
-  The title and abstract can be on a title page that doesn't count to the page limit.
+  FRI is an interactive oracle proof of proximity that lets a prover convince a verifier that a function is close to a low-degree polynomial, while the verifier reads only a few of its values. It is a core building block of modern transparent SNARKs and STARKs. In this report, we first introduce the tools FRI is built on: roots of unity, the FFT, IOPPs and Reed–Solomon codes. We then describe the protocol through its folding operation. Finally, following the recent analysis of @GMW25, we study its round-by-round soundness: we explain how folding preserves agreement with the code thanks to mutual correlated agreement, how the query phase catches a far function, and how a single parameter $theta$ trades the folding error against the number of queries.
 ])
 
 // ---------------------------------------------------------------------

@@ -287,7 +287,7 @@
 
 Nowadays, when it's more and more difficult to tell information apart from AI slop, it's important to have tools that let you check for yourself that a piece of information is correct. The FRI protocol is one such tool, and a very efficient one: it has been used in many applications, such as zero-knowledge proofs and verifiable computation.
 
-FRI, or Fast Reed-Solomon Interactive Oracle Proof of Proximity, is a protocol that allows a prover to convince a verifier that a function is close to a low-degree polynomial, without revealing the polynomial itself. The protocol is based on the idea of folding polynomials, which lets us reduce the degree of the polynomial at each round of the protocol.
+FRI, or Fast Reed-Solomon Interactive Oracle Proof of Proximity, is a protocol that allows a prover to convince a verifier that a function is close to a low-degree polynomial, without reading the whole function. The protocol is based on the idea of folding polynomials, which lets us reduce the degree of the polynomial at each round of the protocol.
 
 //TODO: fact about snark and stark
 
@@ -306,15 +306,19 @@ Therefore, we will mostly work with primes such that $2^k | p - 1$ for a large $
 
 One last thing that we might want to notice is that, given a group $H$, the map $forall x in H. x |-> x^2$ halves the group size. This is due to the fact that $x^2 = y^2 => x = y or x = -y$ and $-y in H$.
 
+#paragraph[Cosets.][
+  A coset is a set of the form $g H$ where $H$ is a subgroup of $FF^*$ and $g in FF^*$. In other words, it is a subgroup of the multiplicative group of the field $FF$, shifted by a fixed element $g$. Everything above still works for a coset: $g H$ is closed under negation, and squaring maps it onto the coset $g^2 H^2$ of half the size.
+]
 
-== FFT
+
+== Fast Polynomial Evaluation
 
 In the crypto courses, we've seen many times the concept of polynomial interpolation and evaluation in all sorts of applications, but a naive approach to evaluate a polynomial of degree $n-1$ at $n$ points would take $O(n^2)$ time.
-The Fast Fourier Transform (FFT) was the state of the art algorithm to convert a polynomial between the two different representations - from its coefficients to its evaluations in only $O(n log n)$ time (let us note that a recent OpenAI paper has brought down the time complexity to $O(n (log n)^(1-epsilon))$ for some very small $epsilon$).
+The Fast Fourier Transform (FFT) was the state of the art algorithm to convert a polynomial between the two different representations - from its coefficients to its evaluations in only $O(n log n)$ time (let us note that a recent OpenAI paper has brought down the time complexity to $O(n (log n)^(1-epsilon))$ for some very small $epsilon$ @OpenAI26FFT).
 
 // TODO: say somthing about the matrix r.u. multiplication
 
-Let us consider the polynomial $f(X) = sum_i^n a_i X^i$ of degree $n-1$. The trick that makes this algorithm possible is that we can split the polynomial into two polynomials of half the degree, one with the even coefficients and one with the odd coefficients. Let us denote $f_e (X) = c_0 + sum_(i=1)^(n/2) a_(2 i) X^i$ and $f_o (X) = c_1 + sum_(i=1)^(n/2) a_(2 i+1) X^i$. We can then write $ f(X) = f_e (X^2) + X f_o (X^2) $.
+Let us consider the polynomial $f(X) = sum_(i=0)^(n-1) a_i X^i$ of degree $n-1$. The trick that makes this algorithm possible is that we can split the polynomial into two polynomials of half the degree, one with the even coefficients and one with the odd coefficients. Let us denote $f_e (X) = sum_(i=0)^(n\/2-1) a_(2 i) X^i$ and $f_o (X) = sum_(i=0)^(n\/2-1) a_(2 i+1) X^i$. We can then write $ f(X) = f_e (X^2) + X f_o (X^2) $.
 
 Now evaluate at the pair $plus.minus x$:
 $ f(x) = f_e (x^2) + x f_o (x^2), quad f(-x) = f_e (x^2) - x f_o (x^2). $
@@ -433,9 +437,9 @@ We use the hat to tell apart the polynomial $hat(f)$ from the table of its value
 // =====================================================================
 == Folding Polynomials?!
 
-The genius of the FRI protocol (and more generally of the FFT) is the ability to fold a polynomial of degree $d$ into a polynomial of degree $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we choose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree $d$ and outputs a new polynomial $g$ of degree $d/2$ defined as follows:
+The genius of the FRI protocol (and more generally of the FFT) is the ability to fold a polynomial of degree $d$ into a polynomial of degree $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we choose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree $d$ and outputs a new polynomial $g$ of degree $d/2$ over $H^2$, defined for every $y = x^2 in H^2$ as follows:
 $
-  g(x) = f_e (x^2) + alpha f_o (x^2)
+  g(y) = f_e (y) + alpha f_o (y)
 $
 
 Let us now define the Block and Folding operations more formally:
@@ -459,30 +463,26 @@ Let us now define the Block and Folding operations more formally:
 
 It's now time to wrap up all of the notions and building blocks that we have introduced in the previous sections and describe the FRI protocol. The initial setting of the protocol includes a field $FF$, a multiplicative coset $cal(L)_(0)$, an initial degree bound $d_(0)$ and the initial code $cal(C)_(0):=RS[FF, cal(L)_(0), d_(0)]$, which has rate $rho:=d_(0)/(|cal(L)_(0)|)$.
 
-#paragraph[Cosets.][
-  A coset is a set of the form $g H$ where $H$ is a subgroup of $FF^*$ and $g in FF^*$. In other words, it is a subgroup of the multiplicative group of the field $FF$, shifted by a fixed element $g$.
-]
-
 We also need some parameters that will be used in the protocol: the number of rounds $k$, the number of queries $t$ and a sequence of folding factors $m_1, ..., m_(k) in NN$ s.t. the order of $cal(L)_0$ is divisible by $product_(i=1)^(k)m_(i)$.
 
 
 Let's also note that at each level $i in [k]$ the protocol defines a new code $cal(C)_(i):=RS[FF, cal(L)_(i), d_(i)]$ where $cal(L)_(i)$ is a multiplicative coset of size $|cal(L)_(i)| = (|cal(L)_(i-1)|) / m_(i)$ and $d_(i) = d_(i-1)/m_(i)$.
 
-An example construction is shown in @prot:and.
+The protocol is summarized in @prot:fri.
 
 #protocol[FRI protocol][
-  *Inputs:* Prover holds $f_(0):cal(L)_(0)->FF$, where $f_(0) in cal(C)_(0)$
+  *Inputs:* Prover holds $f_(0):cal(L)_(0)->FF$ and claims that $f_(0) in cal(C)_(0)$; verifier has oracle access to $f_(0)$. \
   *Output:* Verifier outputs *accept* or *reject*.
   + *Folding phase* $forall i in [k]$
     + The verifier sends a folding challenge $alpha_i sample FF$
-    + The prover computes $f_(i) = fold(f_(i-1), alpha_i)$ and sends it to the verifier.
+    + The prover computes $f_(i) = fold(f_(i-1), m_i, alpha_i)$ and sends it to the verifier as an oracle.
   + *Query phase*
     + For every repetition $j in [t]$ the verifier samples a random position $s_j in cal(L)_(0)$ and queries $alpha_(k+1):=(s_(1),..., s_(t))$
   + *Decision*
     + Check that the final $f_k in cal(C)_(k)$.
     + Locally check that the folding was done correctly for all the queried positions.
 
-] <prot:and>
+] <prot:fri>
 
 #paragraph[Correctness.][
   We argue that the protocol is complete: if the prover is honest, i.e. the polynomial $f_(0)$ is indeed in the code $cal(C)_(0)$, then the verifier will always accept w.p. $1$. This is because the folding operation preserves the property of being a codeword in the Reed–Solomon code (see @remark:folding), and the final check ensures that the final polynomial is indeed in the code.
@@ -500,10 +500,11 @@ We will discuss the soundness of the protocol in @sec:security.
 #paragraph[Complexity.][
   Let us compute the Prover and Verifier complexity as well as the communication complexity of the protocol.
 
-  The prover needs to compute $k$ folding operations, each of which has $O(|cal(L)_(i)|)$ points to interpolate.
-  The Verifier, for each folding round, picks a random element $alpha_i$ and receives the folded polynomial $f_(i)$, which is of size $|cal(L)_(i)|$. The verifier then performs $t$ queries to check the correctness of the folding. $O(t k)$ queries are made in total, and each query requires $O(k)$ time to check the folding. Therefore, the total complexity for the verifier is $O(t k^2)$.
+  The prover needs to compute $k$ folding operations. In round $i$ it interpolates one polynomial of degree less than $m_i$ per block, i.e. $O(|cal(L)_(i)|)$ work for constant $m_i$. Since the sizes of the cosets decrease geometrically, the total is $O(sum_i |cal(L)_(i)|) = O(|cal(L)_(0)|)$.
 
-  The communication complexity is dominated by the size of the folded polynomials sent by the prover, which is $O(sum_i |cal(L)_(i)|) = O(|cal(L)_(0)|)$, since the sizes of the cosets decrease geometrically.
+  The verifier, for each folding round, picks a random element $alpha_i$ and gets oracle access to the folded function $f_(i)$: it never reads it in full. It then performs $t$ queries, and each of them walks down the $k$ levels of the tree, reading one block of $m_i$ values per level and checking that it folds correctly. This takes $O(t sum_i m_i)$ queries and time, i.e. $O(t k)$ for constant $m_i$, plus reading the final $f_k$ in full, which is only $|cal(L)_(k)|$ values.
+
+  The total length of the oracles sent by the prover is $O(sum_i |cal(L)_(i)|) = O(|cal(L)_(0)|)$, but the verifier only reads $O(t k)$ entries of them. In practice, the oracles are replaced by Merkle commitments, and each queried entry comes with an authentication path, so the communication becomes $O(t k log |cal(L)_(0)|)$ hashes.
 ]
 
 #import "figures/fri-tree.typ": fri-tree-figure
@@ -550,7 +551,7 @@ A malicious prover starting from $(xx, yy) in.not L(Rel)$ is therefore in state 
 A union bound over the $k$ rounds shows that round-by-round soundness implies soundness with $beta <= sum_i epsilon_i$. The converse does not hold, and round-by-round soundness is the notion we need after Fiat–Shamir: a prover that makes $Q_i$ random-oracle queries in round $i$ can flip the state with probability at most $sum_i Q_i epsilon_i$, so the security level is about $-log max_i epsilon_i$ @GMW25.
 
 
-== Green path to soundness
+== Green path to soundness <sec:green-path>
 
 In this high level overview, it comes in very handy to abstract from the notion of polynomials and think about the protocol as a tree where each level of nodes is a block of points and each edge is a folding operation (see @fig:fri-tree). Over this tree, we can assign to each node a color, either green or red, depending on whether the polynomial is consistent with the code or not. The root of the tree is green if and only if the polynomial is in the code.
 The point of this method is that it allows us to change the point of view of the original problem to the following: does there exist a path in the graph that leads to a red node? How do the colors propagate?
@@ -614,7 +615,7 @@ $
 Each $hat(u)_j$ has degree less than $d\/m$, so $hat(g)$ has degree less than $d$ and is a codeword of $cal(C)_0$. On every $x in S$ it computes $sum_j f_j (x^m) x^(j-1) = hat(p)_(f, x^m)(x) = f(x)$, so $f$ agrees with a codeword on $S$. The full proof is in @app:security.
 
 #paragraph[Step 4: the state function.][
-  Now we can define when the state flips during folding. Recall the relaxed ideal property from @sec:security: if all green layers are large enough, agreement should propagate upwards. We fix the tradeoff parameter $theta in [0, 1]$ and call a set $W subset.eq cal(L)_i$ _large enough_ if $|W| >= (1 - theta) |cal(L)_i|$. The empty transcript has state $1$ exactly when $f_0 in cal(C)_0$. In round $i$, the state goes from $0$ to $1$ when the challenge $alpha_i$ produces an _exploitable_ fold, i.e. when there is a set $S subset.eq cal(L)_(i-1)$ such that
+  Now we can define when the state flips during folding. Recall the relaxed ideal property from @sec:green-path: if all green layers are large enough, agreement should propagate upwards. We fix the tradeoff parameter $theta in [0, 1]$ and call a set $W subset.eq cal(L)_i$ _large enough_ if $|W| >= (1 - theta) |cal(L)_i|$. The empty transcript has state $1$ exactly when $f_0 in cal(C)_0$. In round $i$, the state goes from $0$ to $1$ when the challenge $alpha_i$ produces an _exploitable_ fold, i.e. when there is a set $S subset.eq cal(L)_(i-1)$ such that
   + $S^(m_i)$ is large enough: $|S^(m_i)| >= (1 - theta) |cal(L)_i|$;
   + the honest fold $fold(f_(i-1), m_i, alpha_i)$ agrees with a codeword of $cal(C)_i$ on $S^(m_i)$;
   + but $f_(i-1)$ agrees with no codeword of $cal(C)_(i-1)$ on $S$, so the agreement got stuck and did not travel up.

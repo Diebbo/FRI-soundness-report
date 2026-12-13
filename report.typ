@@ -356,9 +356,6 @@ They inherit the properties of IOPs, namely completeness and soundness, adapting
 #let xx = $cal(x)$
 #let ww = $cal(w)$
 #let RS = "RS"
-// TODO: make bold P and V
-// #let P =
-// #let V =
 #definition(title: [Interactive oracle proof of proximity])[
   We say that $IOPP = (P, V)$ is a public-coin IOP of proximity for a relation $Rel$ with $k$ rounds, perfect completeness and soundness $beta$ if the following holds:
   - *perfect completeness:* For every $(xx, yy, ww) in Rel$:
@@ -383,7 +380,7 @@ They inherit the properties of IOPs, namely completeness and soundness, adapting
 //
 // This transformation is particularly useful in the context of zero-knowledge proofs and verifiable computation, where non-interactive proofs are often more practical and efficient. // add citation
 
-== Er?or-Corre?ti?g Codes <sec:error-correcting-codes>
+== Error-Correrting Codes <sec:error-correcting-codes>
 
 Finally, we address the elephant in the room: the Reed–Solomon error-correcting code @RS:ReedSolomon60.
 
@@ -428,7 +425,7 @@ We use the hat to tell apart the polynomial $hat(f)$ from the table of its value
 #import "figures/rs-example.typ": rs-example-figure
 #figure(
   rs-example-figure(accent: protcolor),
-  caption: [Reed–Solomon codewords over $FF_17$ with $cal(L) = chevron.l 2 chevron.r$, $n = 8$ and $d = 2$ (rate $1\/4$).], //  The table $f'$ is $f$ with one value changed: it is not a codeword, but it is very close to $f$. The other codeword $g$ agrees with $f$ only at $x = 1$; the shaded cells are the $7$ positions where they differ.],
+  caption: [Reed–Solomon codewords over $FF_17$ with $cal(L) = chevron.l 2 chevron.r$, $n = 8$ and $d = 2$ (rate $1\/4$).], //  The codewords of $f = 3 + X$ and $g = 2 + 2X$ plotted on $cal(L)$: the two lines meet only at $(1, 4)$. The table $f'$ is $f$ with its value at $x = 1$ moved to $0$: not a codeword, but at distance $1\/8$ from $f$.],
 ) <fig:rs-example>
 
 

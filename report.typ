@@ -218,6 +218,13 @@
 #let PP(i) = $sans(P)_#i$
 #let share(x) = $[#x]$
 
+#let fold = "Fold"
+#let block = "Block"
+#let IOPP = "IOPP"
+#let Rel = $cal(R)$
+#let xx = $cal(x)$
+#let ww = $cal(w)$
+#let RS = "RS"
 #let Enc = math.op("Enc")
 #let Dec = math.op("Dec")
 #let Gen = math.op("Gen")
@@ -285,17 +292,15 @@
 // - state of the art
 // - building block for a SNARK
 
-Nowadays, when it's more and more difficult to tell information apart from AI slop, it's important to have tools that let you check for yourself that a piece of information is correct. The FRI protocol is one such tool, and a very efficient one: it has been used in many applications, such as zero-knowledge proofs and verifiable computation.
+In the AI era, when it's more and more difficult to tell real information apart from slop, therefore it's important to have tools that let you assert a statement without revealing the underlying information.
+The FRI protocol is one such tool, and a very efficient one: it has been used in many applications, such as zero-knowledge proofs and verifiable computation.
 
-FRI, or Fast Reed-Solomon Interactive Oracle Proof of Proximity, is a protocol that allows a prover to convince a verifier that a function is close to a low-degree polynomial, without reading the whole function. The protocol is based on the idea of folding polynomials, which lets us reduce the degree of the polynomial at each round of the protocol.
 
 //TODO: fact about snark and stark
 
 // =====================================================================
 = Preliminaries <sec:prelim>
 // =====================================================================
-
-In this section, we are going to introduce all of the building blocks that FRI uses.
 
 == Fields and Roots of Unity
 
@@ -338,57 +343,11 @@ If the evaluation points form $H = chevron.l omega chevron.r$ of size $n = 2^k$,
 The recurrence $T(n) = 2T(n\/2) + O(n)$ gives $O(n log n)$. The inverse direction (evaluations to coefficients, i.e. interpolation) is the same algorithm run with $omega^(-1)$ and a final division by $n$.
 
 
-== Interactive Proofs but only close enough
-
-#let yy = $cal(y)$
-#import "figures/iopp.typ": iopp-figure
-
-Interactive oracle proofs of proximity (IOPPs) are a special type of interactive proof, where the prover outputs multiple oracles that the verifier queries at a few (random) positions, in order to be convinced of the prover's statement (within a certain probability bound).
-
-
-They inherit the properties of IOPs, namely completeness and soundness, adapting them to the notion of proximity. Let us now formalize this concept.
-
-// INFO: definitions
-#let fold = "Fold"
-#let block = "Block"
-#let IOPP = "IOPP"
-#let Rel = $cal(R)$
-#let xx = $cal(x)$
-#let ww = $cal(w)$
-#let RS = "RS"
-#definition(title: [Interactive oracle proof of proximity])[
-  We say that $IOPP = (P, V)$ is a public-coin IOP of proximity for a relation $Rel$ with $k$ rounds, perfect completeness and soundness $beta$ if the following holds:
-  - *perfect completeness:* For every $(xx, yy, ww) in Rel$:
-  $
-    Pr_(alpha_1, ..., alpha_k) [ V^(yy, pi_1, ..., pi_k) (xx, alpha_1, ..., alpha_k) = 1 mid(|) cases(delim: #none, pi_1 <- P(xx, yy, ww, alpha_1), dots.v, pi_k <- P(xx, yy, ww, alpha_1, ..., alpha_k)) ] = 1.
-  $
-  - *soundness:* For every $(xx, yy) in.not L(Rel)$ and unbounded malicious prover $tilde(P)$:
-  $
-    Pr_(alpha_1, ..., alpha_k) [ V^(yy, pi_1, ..., pi_k) (xx, alpha_1, ..., alpha_k) = 1 mid(|) cases(delim: #none, pi_1 <- tilde(P)(alpha_1), dots.v, pi_k <- tilde(P)(alpha_1, ..., alpha_k)) ] <= beta(xx, yy).
-  $
-  When the soundness error depends only on the lengths of the inputs and on the distance $delta$ of $yy$ from the language $L_xx := {yy' : exists ww, (xx, yy', ww) in Rel}$ (for an adequately defined notion of distance), we write $beta(|xx|, |yy|, delta)$, and sometimes leave out $|xx|$ and $|yy|$, writing $beta(delta)$, when the lengths are clear from context.
-] <def:IOPP>
-
-#figure(
-  iopp-figure(accent: protcolor),
-  caption: [Interaction in an IOPP. In round $i$ the verifier $sans(V)$ sends a random challenge $alpha_i$ and the prover $sans(P)$ answers with an oracle $pi_i$. At the end $sans(V)$ queries only a few positions (highlighted) of the input oracle $yy$ and of $pi_1, dots, pi_k$, and accepts or rejects.],
-) <fig:iopp>
-
-// == Non-Interactive Proofs
-//
-// Another strenght of the FRI protocol is that it can be made non-interactive using the Fiat-Shamir heuristic. This allows to transform an interactive proof into a non-interactive one by replacing the verifier's random challenges with a hash of the transcript so far. The security of this transformation relies on the random oracle model, where the hash function is modeled as a truly random function.
-//
-// This transformation is particularly useful in the context of zero-knowledge proofs and verifiable computation, where non-interactive proofs are often more practical and efficient. // add citation
-
 == Error-Correrting Codes <sec:error-correcting-codes>
 
-Finally, we address the elephant in the room: the Reed–Solomon error-correcting code @RS:ReedSolomon60.
+Let us recall that the main goal of the FRI protocol is to test if the claimed polynomial is indeed what we would expect, but without checking the whole evaluation table.
+Let us now consider the following idea: if we evaluate low-degree polynomials on a domain much larger than the degree, two different polynomials end up looking very different: they disagree on almost every point. So a cheating prover can't take an honest table and quietly change a couple of values to make the claim true. Either the table is close to an honest one, or it is far from _every_ honest table, and then it is wrong in many places at once, which a few random queries will notice. This is also why FRI is a proof of _proximity_ (@def:IOPP): with few queries we can never tell "exactly a codeword" apart from "a codeword with one value changed", but we can tell "close" apart from "far".
 
-#paragraph[Why do we need them?][
-  Let's step back and ask what FRI is trying to prove. The prover holds a function $f : cal(L) -> FF$, given as a long table of values, and claims that it is the evaluation of a polynomial of low degree. The verifier would like to check this claim, but it can't read the whole table: that would cost as much as doing the work itself. It can only look at a few random entries.
-
-  This is where error correcting codes help. If we evaluate low-degree polynomials on a domain much larger than the degree, two different polynomials end up looking very different: they disagree on almost every point. So a cheating prover can't take an honest table and quietly change a couple of values to make the claim true. Either the table is close to an honest one, or it is far from _every_ honest table, and then it is wrong in many places at once, which a few random queries will notice. This is also why FRI is a proof of _proximity_ (@def:IOPP): with few queries we can never tell "exactly a codeword" apart from "a codeword with one value changed", but we can tell "close" apart from "far".
-]
 
 #definition(title: [Reed–Solomon code])[
   Let $FF$ be a field, $cal(L) subset.eq FF$ an evaluation domain of size $n$ and $d in NN$ a degree bound. The Reed–Solomon code is the set of evaluations over $cal(L)$ of the polynomials of degree less than $d$:
@@ -401,9 +360,9 @@ We use the hat to tell apart the polynomial $hat(f)$ from the table of its value
 
 #paragraph[Properties.][
   Three facts about this code are all we need.
-  + *It is linear.* The sum of two polynomials of degree less than $d$ still has degree less than $d$, and so does a multiple of one. So $RS[FF, cal(L), d]$ is a vector space, of dimension $d$ (one coordinate for each coefficient). This is what lets us take random linear combinations of codewords and stay inside the code, as we do when folding.
-  + *Codewords are far apart.* Take two different codewords $f != g$. Their difference is a nonzero polynomial of degree less than $d$, which has at most $d - 1$ roots. So $f$ and $g$ agree on at most $d - 1$ points, and they differ on at least $n - d + 1$ of the $n$ points. This is the best possible for a code of this length and dimension (the Singleton bound), which is why Reed–Solomon codes are so popular.
-  + *Distance to the code.* For any function $f : cal(L) -> FF$, not necessarily a codeword, we measure how far it is from the code by the fraction of points we would have to change to land on a codeword:
+  + *Linearity:* The sum of two polynomials of degree less than $d$ still has degree less than $d$, and so does a multiple of one. So $RS[FF, cal(L), d]$ is a vector space, of dimension $d$ (one coordinate for each coefficient). This is what lets us take random linear combinations of codewords and stay inside the code, as we do when folding.
+  + *Minimum Distance:* Take two different codewords $f != g$. Their difference is a nonzero polynomial of degree less than $d$, which has at most $d - 1$ roots. So $f$ and $g$ agree on at most $d - 1$ points, and they differ on at least $n - d + 1$ of the $n$ points. This is the best possible for a code of this length and dimension (the Singleton bound), which is why Reed–Solomon codes are so popular.
+  + *Distance:* For any function $f : cal(L) -> FF$, not necessarily a codeword, we measure how far it is from the code by the fraction of points we would have to change to land on a codeword:
     $
       Delta(f, cal(C)) := min_(u in cal(C)) (|{x in cal(L) : f(x) != u(x)}|) / n.
     $
@@ -415,7 +374,7 @@ We use the hat to tell apart the polynomial $hat(f)$ from the table of its value
   $
     rho := d / n.
   $
-  You can think of $1 \/ rho$ as the _blowup factor_: the polynomial has $d$ coefficients but we store $n = d \/ rho$ values. In terms of rates, fact 2 says that two different codewords differ on more than a $1 - rho$ fraction of the points. So a smaller rate means more redundancy and codewords that are further apart, which makes cheating easier to catch, but it also means a longer table that the prover has to compute and commit to. FRI is usually run with $rho$ between $1\/2$ and $1\/16$, and this is the knob we turn to trade prover time for proof size.
+  We can also consider its inverse $1 \/ rho$, the _blowup factor_: the polynomial has $d$ coefficients but we store $n = d \/ rho$ values. In terms of rates, fact 2 says that two different codewords differ on more than a $1 - rho$ fraction of the points. So a smaller rate means more redundancy and codewords that are further apart, which makes cheating easier to catch, but it also means a longer table that the prover has to compute and commit to. FRI is usually run with $rho$ between $1\/2$ and $1\/16$, and this is the knob we turn to trade prover time for proof size.
 
   Two thresholds on the distance come up again and again. Up to $(1 - rho) \/ 2$, the _unique decoding radius_, a function is close to at most one codeword, so "the codeword the prover had in mind" is well defined. Up to $1 - sqrt(rho)$, the _Johnson bound_, a function can be close to several codewords, but only to a few of them. The bounds we use in @sec:security are proven up to the Johnson bound.
 ]
@@ -428,13 +387,39 @@ We use the hat to tell apart the polynomial $hat(f)$ from the table of its value
   caption: [Reed–Solomon codewords over $FF_17$ with $cal(L) = chevron.l 2 chevron.r$, $n = 8$ and $d = 2$ (rate $1\/4$).], //  The codewords of $f = 3 + X$ and $g = 2 + 2X$ plotted on $cal(L)$: the two lines meet only at $(1, 4)$. The table $f'$ is $f$ with its value at $x = 1$ moved to $0$: not a codeword, but at distance $1\/8$ from $f$.],
 ) <fig:rs-example>
 
+== Interactive Proofs but only close enough
+
+#let yy = $cal(y)$
+#import "figures/iopp.typ": iopp-figure
+
+Interactive oracle proofs of proximity (IOPPs) are a special type of interactive proof, where the prover outputs multiple oracles that the verifier queries at a few (random) positions, in order to be convinced of the prover's statement (within a certain probability bound).
+
+
+They inherit the properties of IOPs, namely completeness and soundness, adapting them to the notion of proximity. Let us now formalize this concept.
+#definition(title: [Interactive oracle proof of proximity])[
+  We say that $IOPP = (P, V)$ is a public-coin IOP of proximity for a relation $Rel$ with $k$ rounds, perfect completeness and soundness $beta$ if the following holds:
+  - *perfect completeness:* For every $(xx, yy, ww) in Rel$:
+  $
+    Pr_(alpha_1, ..., alpha_k) [ V^(yy, pi_1, ..., pi_k) (xx, alpha_1, ..., alpha_k) = 1 mid(|) cases(delim: #none, pi_1 <- P(xx, yy, ww, alpha_1), dots.v, pi_k <- P(xx, yy, ww, alpha_1, ..., alpha_k)) ] = 1.
+  $
+  - *soundness:* For every $(xx, yy) in.not L(Rel)$ and unbounded malicious prover $tilde(P)$:
+  $
+    Pr_(alpha_1, ..., alpha_k) [ V^(yy, pi_1, ..., pi_k) (xx, alpha_1, ..., alpha_k) = 1 mid(|) cases(delim: #none, pi_1 <- tilde(P)(alpha_1), dots.v, pi_k <- tilde(P)(alpha_1, ..., alpha_k)) ] <= beta(xx, yy).
+  $
+  When the soundness error depends only on the lengths of the inputs and on the distance $delta$ (see the third property of @sec:error-correcting-codes) of $yy$ from the language $L_xx := {yy' : exists ww, (xx, yy', ww) in Rel}$ (for an adequately defined notion of distance), we write $beta(|xx|, |yy|, delta)$, and sometimes leave out $|xx|$ and $|yy|$, writing $beta(delta)$, when the lengths are clear from context.
+] <def:IOPP>
+
+#figure(
+  iopp-figure(accent: protcolor),
+  caption: [Interaction in an IOPP. In round $i$ the verifier $sans(V)$ sends a random challenge $alpha_i$ and the prover $sans(P)$ answers with an oracle $pi_i$. At the end $sans(V)$ queries only a few positions (highlighted) of the input oracle $yy$ and of $pi_1, dots, pi_k$, and accepts or rejects.],
+) <fig:iopp>
 
 // =====================================================================
 = The Construction <sec:construction>
 // =====================================================================
 == Folding Polynomials?!
 
-The genius of the FRI protocol (and more generally of the FFT) is the ability to fold a polynomial of degree $d$ into a polynomial of degree $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we choose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree $d$ and outputs a new polynomial $g$ of degree $d/2$ over $H^2$, defined for every $y = x^2 in H^2$ as follows:
+The genius of the FRI protocol (and more generally of the FFT) is the ability to fold a polynomial of degree less than $d$ into a polynomial of degree less than $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we choose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree $d$ and outputs a new polynomial $g$ of degree $d/2$ over $H^2$, defined for every $y = x^2 in H^2$ as follows:
 $
   g(y) = f_e (y) + alpha f_o (y)
 $
@@ -554,9 +539,9 @@ In this high level overview, it comes in very handy to abstract from the notion 
 The point of this method is that it allows us to change the point of view of the original problem to the following: does there exist a path in the graph that leads to a red node? How do the colors propagate?
 
 The full answer is in @GMW25, but in short:
-+ We have a red leaf if the sampled point is inconsistent with the code.
-+ Red nodes propagate upwards: an incorrect folding will produce two values inconsistent with the code.
-+ We would ideally want green to propagate upwards as well, but we can only bound a more relaxed property: if all layers of the green subgraph are large enough, then agreement propagates upwards through the green subgraph.
++ We have a *red leaf* if the sampled point is inconsistent with the code.
++ *Red nodes* propagate upwards: an incorrect folding will produce two values inconsistent with the code.
++ We would ideally want green to propagate upwards as well, but we can only bound a more relaxed property: _if all layers of the green subgraph are large enough, then agreement propagates upwards through the green subgraph_.
 
 
 == Probabilistic analysis <sec:prob-analysis>
@@ -605,11 +590,13 @@ Two pieces of notation will save us a lot of words. For a function $f : cal(L) -
 
 In words: except with probability $emca$, whenever the fold agrees with the code on a large set, $f$ already agreed with the code on the set above it. Folding can't make a bad function look good.
 
-Why is this true? Suppose the fold agrees with a codeword on $S^m$. Since the fold is $f_1 + r f_2 + dots + r^(m-1) f_m$, mutual correlated agreement tells us that, except with probability $emca$, each $f_j$ agrees with some codeword $u_j in cal(C)_1$ on $S^m$. Now we glue the $u_j$ back together, exactly like the FFT glues the even and odd parts:
-$
-  hat(g)(X) := hat(u)_1 (X^m) + X dot hat(u)_2 (X^m) + dots + X^(m-1) dot hat(u)_m (X^m).
-$
-Each $hat(u)_j$ has degree less than $d\/m$, so $hat(g)$ has degree less than $d$ and is a codeword of $cal(C)_0$. On every $x in S$ it computes $sum_j f_j (x^m) x^(j-1) = hat(p)_(f, x^m)(x) = f(x)$, so $f$ agrees with a codeword on $S$. The full proof is in @app:security.
+// Why is this true? Suppose the fold agrees with a codeword on $S^m$. Since the fold is $f_1 + r f_2 + dots + r^(m-1) f_m$, mutual correlated agreement tells us that, except with probability $emca$, each $f_j$ agrees with some codeword $u_j in cal(C)_1$ on $S^m$. Now we glue the $u_j$ back together, exactly like the FFT glues the even and odd parts:
+// $
+//   hat(g)(X) := hat(u)_1 (X^m) + X dot hat(u)_2 (X^m) + dots + X^(m-1) dot hat(u)_m (X^m).
+// $
+// Each $hat(u)_j$ has degree less than $d\/m$, so $hat(g)$ has degree less than $d$ and is a codeword of $cal(C)_0$. On every $x in S$ it computes $sum_j f_j (x^m) x^(j-1) = hat(p)_(f, x^m)(x) = f(x)$, so $f$ agrees with a codeword on $S$.
+
+The full proof is in @app:security.
 
 #paragraph[Step 4: the state function.][
   Now we can define when the state flips during folding. Recall the relaxed ideal property from @sec:green-path: if all green layers are large enough, agreement should propagate upwards. We fix the tradeoff parameter $theta in [0, 1]$ and call a set $W subset.eq cal(L)_i$ _large enough_ if $|W| >= (1 - theta) |cal(L)_i|$. The empty transcript has state $1$ exactly when $f_0 in cal(C)_0$. In round $i$, the state goes from $0$ to $1$ when the challenge $alpha_i$ produces an _exploitable_ fold, i.e. when there is a set $S subset.eq cal(L)_(i-1)$ such that
@@ -646,8 +633,8 @@ We answer it in three steps. Throughout, $delta := Delta(f_0, cal(C)_0)$ is how 
 #paragraph[Step 1: the green layers.][
   Call a point $z in cal(L)_0$ _good_ if the walk that starts from $z$ passes every check, and let $W_0$ be the set of good points. Then $p = |W_0| \/ |cal(L)_0|$. Now push the good points down the tree: $W_1 := W_0^(m_1)$ is the set of points that good walks visit at level $1$, $W_2 := W_1^(m_2)$ the ones at level $2$, and so on until $W_k$. These are exactly the green layers we talked about in the previous section. Two facts about them are all we need.
 
-  + *On the green layers the prover was honest.* Every point of $W_i$ was visited by some good walk, and that walk checked that $f_i$ matches the honest fold there. So $f_i = fold(f_(i-1), m_i, alpha_i)$ on all of $W_i$ (Claim 5.3 of @GMW25).
-  + *Going up, the green part can only get thinner.* Take a point $y$ at level $i$ that is not green. All the walks that reach $y$ come from one of the $m_i$ points of its block, so none of those points can be green either: a red node makes its whole block above it red. Counting, $|W_(i-1)| <= m_i |W_i|$, and since $|cal(L)_(i-1)| = m_i |cal(L)_i|$ too,
+  + *Fact 1:* On the green layers the prover was honest. Every point of $W_i$ was visited by some good walk, and that walk checked that $f_i$ matches the honest fold there. So $f_i = fold(f_(i-1), m_i, alpha_i)$ on all of $W_i$ (Claim 5.3 of @GMW25).
+  + *Fact 2:* Going up, the green part can only get thinner. Take a point $y$ at level $i$ that is not green. All the walks that reach $y$ come from one of the $m_i$ points of its block, so none of those points can be green either: a red node makes its whole block above it red. Counting, $|W_(i-1)| <= m_i |W_i|$, and since $|cal(L)_(i-1)| = m_i |cal(L)_i|$ too,
     $
       (|W_(i-1)|) / (|cal(L)_(i-1)|) <= (|W_i|) / (|cal(L)_i|).
     $
@@ -655,14 +642,14 @@ We answer it in three steps. Throughout, $delta := Delta(f_0, cal(C)_0)$ is how 
 ]
 
 #paragraph[Step 2: two cases.][
-  Here the parameter $theta$ comes back. We ask whether every green layer is large, i.e. covers at least a $(1 - theta)$ fraction of its level.
+  Here the parameter $theta$ comes back. We ask whether every green layer is large?, i.e. covers at least a $(1 - theta)$ fraction of its level:
 
-  *Case A: some layer is small.* Say $|W_i| < (1 - theta) |cal(L)_i|$ for some $i$. By fact 2 the top layer is small as well, so $p = |W_0| \/ |cal(L)_0| < 1 - theta$. In other words, the prover messed up so badly at level $i$ that a random query sees it with probability more than $theta$. Note that we didn't even use the distance $delta$ here.
+  - *Some layer is small.* Say $|W_i| < (1 - theta) |cal(L)_i|$ for some $i$. By fact 2 the top layer is small as well, so $p = |W_0| \/ |cal(L)_0| < 1 - theta$. In other words, the prover messed up so badly at level $i$ that a random query sees it with probability more than $theta$. Note that we didn't even use the distance $delta$ here.
 
-  *Case B: every layer is large.* This is where our choice of state function from the folding rounds comes in. The state is still $0$, which means that no folding round was exploitable: whenever the honest fold of $f_(i-1)$ agreed with a codeword on a large set $S^(m_i)$, the function $f_(i-1)$ itself already agreed with a codeword on $S$. We use this from the bottom of the tree to the top.
-  - At level $k$, $f_k$ is a codeword, so it trivially agrees with a codeword on $W_k$.
-  - At level $k - 1$, fact 1 says that the honest fold of $f_(k-1)$ equals $f_k$ on $W_k$. So the honest fold agrees with a codeword on $W_k = W_(k-1)^(m_k)$, which is large. Since round $k$ was not exploitable, take $S = W_(k-1)$: $f_(k-1)$ agrees with some codeword $u_(k-1) in cal(C)_(k-1)$ on $W_(k-1)$.
-  - Now the same argument works one level up, with $u_(k-1)$ in the role of $f_k$, and so on.
+  - *Every layer is large.* This is where our choice of state function from the folding rounds comes in. The state is still $0$, which means that no folding round was exploitable: whenever the honest fold of $f_(i-1)$ agreed with a codeword on a large set $S^(m_i)$, the function $f_(i-1)$ itself already agreed with a codeword on $S$. We use this from the bottom of the tree to the top.
+    - At level $k$, $f_k$ is a codeword, so it trivially agrees with a codeword on $W_k$.
+    - At level $k - 1$, fact 1 says that the honest fold of $f_(k-1)$ equals $f_k$ on $W_k$. So the honest fold agrees with a codeword on $W_k = W_(k-1)^(m_k)$, which is large. Since round $k$ was not exploitable, take $S = W_(k-1)$: $f_(k-1)$ agrees with some codeword $u_(k-1) in cal(C)_(k-1)$ on $W_(k-1)$.
+    - Now the same argument works one level up, with $u_(k-1)$ in the role of $f_k$, and so on.
 
   At the top we get a codeword $u_0 in cal(C)_0$ that agrees with $f_0$ on all of $W_0$ (Claim 5.5 of @GMW25). But $f_0$ is $delta$-far from _every_ codeword, so it agrees with $u_0$ on at most $(1 - delta) |cal(L)_0|$ points. Hence $p <= 1 - delta$.
 ]
@@ -694,45 +681,16 @@ Finally, the full transcript property holds for free. If the state is still $0$ 
 ] <thm:fri-rbr>
 
 
-// // =====================================================================
-// = Implementation and Experiments <sec:implementation>
-// // =====================================================================
-
-// If your project has a practical component, describe what you built and
-// what you measured.
-// The README file of your code should include enough information for someone else to
-// reproduce your results.
-// In the report, you may want to include a short summary of the experimental setup, as follows.
-//
-// We implemented the protocol in Rust with the `curve25519-dalek` library for elliptic curve arithmetic, and emulated a network with 100ms latency and 100MBps bandwidth using the `tc` tool.
-// The experiments were run on an Apple M2 processor with 16GB RAM.
-//
-// #remark[
-//   For more practical projects, be sure to detail any algorithmic optimizations and key architectural decisions you made.
-//   You may also want to benchmark different versions of the protocol to evaluate the impact of the optimizations.
-// ]
-//
-// Present results with figures or tables, and explain what they mean: whether the result matches what you expect, if anything is surprising, what this means for someone who may want to deploy the technology, etc.
-//
-// #figure(
-//   placement: top,
-//   // image("figures/runtime.pdf", width: 70%),
-//   rect(width: 70%, height: 4.5cm, stroke: 0.5pt, align(
-//     center + horizon,
-//     emph[(figure placeholder)],
-//   )),
-//   caption: [Running time of the protocol as a function of the number of AND gates, in milliseconds.],
-// ) <fig:runtime>
-
 // =====================================================================
 = Discussion and Conclusion <sec:conclusion>
 // =====================================================================
 
 During this project, I had the chance to push my understanding of some topics that I had already seen in class, and to learn some new ones.
-I learned about the FRI protocol, a very interesting protocol that lets us prove that a function is close to a codeword of a Reed–Solomon code. I also learned about the notion of round-by-round soundness, which lets us analyze the security of the protocol in a more fine-grained way.
-I found the whole experience of mixing self-study and reading papers, which overlaps with topics I've covered in class, very interesting. This is what keeps my passion for research and
-curiosity alive.
-My biggest limitation was the lack of background in proof techniques and error-correcting codes. Nevertheless, I had the right toolkit to verify the formal steps written in the paper and to follow the main lines of the arguments.
+I learned about the FRI - a very interesting way to translate and adapt the tools from FFT into IP -, the notion of round-by-round soundness, and Reed-Solomon codes.
+
+I found the whole experience of mixing self-study with reading papers stimulating and challenging. Moreover, I think this is what keeps alive my passion and curiosity for research.
+
+My biggest limitation was the lack of background in proof techniques and error-correcting codes. Nevertheless, I had the right toolkit to verify the steps written in the paper and to follow the main lines of the arguments.
 
 // =====================================================================
 //  References (not counted towards the page limit)
@@ -782,6 +740,7 @@ Now suppose a cheating prover changes the first value from $4$ to $0$. The new t
   $
     hat(g)(X) := sum_(j=1)^m hat(u)_j (X^m) dot X^(j-1).
   $
+  // TODO: where does the + (m-1) come from?
   Its degree is at most $m (d\/m - 1) + (m - 1) = d - 1$, so its evaluation $g$ on $cal(L)$ lies in $cal(C)_0$. For every $x in S$ we have $x^m in S^m$ and $x in block(cal(L), m, x^m)$, therefore
   $
     hat(g)(x) = sum_(j=1)^m f_j (x^m) dot x^(j-1) = hat(p)_(f, x^m)(x) = f(x).

@@ -16,9 +16,9 @@
 #let authors = (
   [Diego Barbieri],
 )
-#let date = [Project Group 9, Cryptographic Computing, Aarhus University]
+#let date = [Project Group 8, Cryptographic Computing, Aarhus University]
 
-#set document(title: "Project Title: A Concise and Informative Description")
+#set document(title: "A study of the FRI protocol soundness")
 
 // ---------- Page layout (do not change) ----------
 #set page(paper: "a4", margin: 2.5cm, numbering: none)
@@ -292,11 +292,18 @@
 // - state of the art
 // - building block for a SNARK
 
-In the AI era, when it's more and more difficult to tell real information apart from slop, therefore it's important to have tools that let you assert a statement without revealing the underlying information.
-The FRI protocol is one such tool, and a very efficient one: it has been used in many applications, such as zero-knowledge proofs and verifiable computation.
+// In the AI era, when it's more and more difficult to tell real information apart from slop, therefore it's important to have tools that let you assert a statement without revealing the underlying information.
+// The FRI protocol is one such tool, and a very efficient one: it has been used in many applications, such as zero-knowledge proofs and verifiable computation.
+
+Nowadays, there is a growing interest in proof systems that let a prover convince a verifier that a computation was carried out correctly, while the verifier does much less work than running the computation itself. If the proof also reveals nothing beyond the truth of the statement, it is called zero-knowledge. These proofs have applications in verifiable computation, privacy-preserving protocols and blockchain technology.
+
+The most widely used such proofs are SNARKs (Succinct Non-interactive ARguments of Knowledge), but many of them need a trusted setup and rely on assumptions that a quantum computer would break. STARKs (Scalable Transparent ARguments of Knowledge) @Szepieniec21 avoid both, relying only on collision-resistant hash functions, at the price of larger proofs. At their core lies the FRI protocol, which lets a verifier check that a function is close to a low-degree polynomial while reading only a few of its values.
+
+Every value the verifier reads ends up in the proof, so the number of queries needed for a given security level directly determines the proof size. This is why a tight soundness analysis of FRI matters in practice. Moreover, since the protocol is made non-interactive with the Fiat–Shamir transform, plain soundness is not enough: we need the stronger notion of round-by-round soundness.
+
+In this report, we study the main building block of this state-of-the-art technology. The report is expository: we follow the recent round-by-round analysis of FRI by @GMW25 and try to present it in a self-contained way. In @sec:prelim we introduce roots of unity, the FFT, Reed–Solomon codes and IOPPs. In @sec:construction we describe the folding operation and the FRI protocol. In @sec:security we analyze its round-by-round soundness.
 
 
-//TODO: fact about snark and stark
 
 // =====================================================================
 = Preliminaries <sec:prelim>
@@ -321,8 +328,6 @@ One last thing that we might want to notice is that, given a group $H$, the map 
 In the crypto courses, we've seen many times the concept of polynomial interpolation and evaluation in all sorts of applications, but a naive approach to evaluate a polynomial of degree $n-1$ at $n$ points would take $O(n^2)$ time.
 The Fast Fourier Transform (FFT) was the state of the art algorithm to convert a polynomial between the two different representations - from its coefficients to its evaluations in only $O(n log n)$ time (let us note that a recent OpenAI paper has brought down the time complexity to $O(n (log n)^(1-epsilon))$ for some very small $epsilon$ @OpenAI26FFT).
 
-// TODO: say somthing about the matrix r.u. multiplication
-
 Let us consider the polynomial $f(X) = sum_(i=0)^(n-1) a_i X^i$ of degree $n-1$. The trick that makes this algorithm possible is that we can split the polynomial into two polynomials of half the degree, one with the even coefficients and one with the odd coefficients. Let us denote $f_e (X) = sum_(i=0)^(n\/2-1) a_(2 i) X^i$ and $f_o (X) = sum_(i=0)^(n\/2-1) a_(2 i+1) X^i$. We can then write $ f(X) = f_e (X^2) + X f_o (X^2) $.
 
 Now evaluate at the pair $plus.minus x$:
@@ -343,7 +348,7 @@ If the evaluation points form $H = chevron.l omega chevron.r$ of size $n = 2^k$,
 The recurrence $T(n) = 2T(n\/2) + O(n)$ gives $O(n log n)$. The inverse direction (evaluations to coefficients, i.e. interpolation) is the same algorithm run with $omega^(-1)$ and a final division by $n$.
 
 
-== Error-Correrting Codes <sec:error-correcting-codes>
+== Error-Correcting Codes <sec:error-correcting-codes>
 
 Let us recall that the main goal of the FRI protocol is to test if the claimed polynomial is indeed what we would expect, but without checking the whole evaluation table.
 Let us now consider the following idea: if we evaluate low-degree polynomials on a domain much larger than the degree, two different polynomials end up looking very different: they disagree on almost every point. So a cheating prover can't take an honest table and quietly change a couple of values to make the claim true. Either the table is close to an honest one, or it is far from _every_ honest table, and then it is wrong in many places at once, which a few random queries will notice. This is also why FRI is a proof of _proximity_ (@def:IOPP): with few queries we can never tell "exactly a codeword" apart from "a codeword with one value changed", but we can tell "close" apart from "far".
@@ -419,7 +424,7 @@ They inherit the properties of IOPs, namely completeness and soundness, adapting
 // =====================================================================
 == Folding Polynomials?!
 
-The genius of the FRI protocol (and more generally of the FFT) is the ability to fold a polynomial of degree less than $d$ into a polynomial of degree less than $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we choose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree $d$ and outputs a new polynomial $g$ of degree $d/2$ over $H^2$, defined for every $y = x^2 in H^2$ as follows:
+The genius of the FRI protocol (and more generally of the FFT) is the ability to fold a polynomial of degree less than $d$ into a polynomial of degree less than $d/2$ by evaluating it at the points $x$ and $-x$. By construction, we choose the evaluation points to be a multiplicative coset $H$ of size $n = 2^k$ and therefore, the squares of the evaluation points form a new multiplicative coset $H^2$ of size $n/2$. This allows us to define a folding operation that takes as input a polynomial $f$ of degree less than $d$ and a random challenge $alpha in FF$, and outputs a new polynomial $g$ of degree less than $d/2$ over $H^2$, defined for every $y = x^2 in H^2$ as follows:
 $
   g(y) = f_e (y) + alpha f_o (y)
 $
@@ -437,11 +442,11 @@ Let us now define the Block and Folding operations more formally:
 ] <def:folding>
 
 #remark(title: [Properties of fold and RS codes])[
-  $f in RS[FF,cal(L), d] => fold(f, m, alpha) in RS[FF, cal(L)^m, d/m]$
+  If $m$ divides $d$, then $f in RS[FF,cal(L), d] => fold(f, m, alpha) in RS[FF, cal(L)^m, d/m]$.
   This is what makes FRI complete; see Remark 4.3 of @GMW25 and the references there.
 ] <remark:folding>
 
-== Description of the FRI protocol
+== Description of the FRI protocol <sec:description>
 
 It's now time to wrap up all of the notions and building blocks that we have introduced in the previous sections and describe the FRI protocol. The initial setting of the protocol includes a field $FF$, a multiplicative coset $cal(L)_(0)$, an initial degree bound $d_(0)$ and the initial code $cal(C)_(0):=RS[FF, cal(L)_(0), d_(0)]$, which has rate $rho:=d_(0)/(|cal(L)_(0)|)$.
 
@@ -466,15 +471,16 @@ The protocol is summarized in @prot:fri.
 
 ] <prot:fri>
 
-#paragraph[Correctness.][
-  We argue that the protocol is complete: if the prover is honest, i.e. the polynomial $f_(0)$ is indeed in the code $cal(C)_(0)$, then the verifier will always accept w.p. $1$. This is because the folding operation preserves the property of being a codeword in the Reed–Solomon code (see @remark:folding), and the final check ensures that the final polynomial is indeed in the code.
+#paragraph[Completeness.][
+  We argue that the protocol is complete: if the prover is honest, i.e. the function $f_(0)$ is indeed in the code $cal(C)_(0)$, then the verifier will always accept w.p. $1$. This is because the folding operation preserves the property of being a codeword in the Reed–Solomon code (see @remark:folding), and the final check ensures that the final polynomial is indeed in the code.
   Moreover, since the honest prover computes every $f_(i)$ as the exact fold of $f_(i-1)$, all the local checks at the queried positions pass.
 
-  Let us argue how the local checks work: given the two evaluations $f(x), f(-x)$, the verifier can compute the value of the folded polynomial by evaluating the polynomial $hat(p)_(f,y)(alpha)$ where $y = x^2$. Namely:
+  Let us argue how the local checks work, for simplicity in the case $m_i = 2$: given the two evaluations $f(x), f(-x)$, the verifier can compute the value of the folded polynomial by evaluating the polynomial $hat(p)_(f,y)(alpha)$ where $y = x^2$. Namely:
   $
     f(x) = f_e (x^2) + x f_o (x^2), quad f(-x) = f_e (x^2) - x f_o (x^2) => \
-    f_e (x^2) = (f(x) + f(-x))/2, quad f_o (x^2) = (f(x) - f(-x))/(2 x)
+    f_e (x^2) = (f(x) + f(-x))/2, quad f_o (x^2) = (f(x) - f(-x))/(2 x),
   $
+  and then checks that $f_(i)(x^2) = f_e (x^2) + alpha_i f_o (x^2)$. For a general $m_i$ the verifier reads the $m_i$ values of $f_(i-1)$ on the block, interpolates $hat(p)_(f_(i-1), y)$ and checks that $hat(p)_(f_(i-1), y)(alpha_i) = f_(i)(y)$.
 ]
 
 We will discuss the soundness of the protocol in @sec:security.
@@ -488,7 +494,6 @@ We will discuss the soundness of the protocol in @sec:security.
 
   The total length of the oracles sent by the prover is $O(sum_i |cal(L)_(i)|) = O(|cal(L)_(0)|)$, but the verifier only reads $O(t k)$ entries of them. In practice, the oracles are replaced by Merkle commitments, and each queried entry comes with an authentication path, so the communication becomes $O(t k log |cal(L)_(0)|)$ hashes.
 ]
-
 #import "figures/fri-tree.typ": fri-tree-figure
 @fig:fri-tree shows the recursive structure of the protocol for $m_i = 2$, $|cal(L)_0| = 8$ and $k = 3$: each level halves the domain, and a single query at $s in cal(L)_0$ fixes one block per level, all the way down to the final constant $f_k$.
 
@@ -503,7 +508,7 @@ We will discuss the soundness of the protocol in @sec:security.
 = Security Analysis <sec:security>
 // =====================================================================
 
-In this section, we analyze the security of the protocol, that is, its soundness. During many courses, we have gotten used to the notion of overall soundness, but in this case we want to be more precise and define the notion of _local soundness_ (round-by-round) paired with a state function.
+In this section, we analyze the security of the protocol, that is, its soundness. During many courses, we have gotten used to the notion of overall soundness, but in this case we want to be more precise and define the notion of _round-by-round soundness_, paired with a state function.
 
 == Sound one step at a time
 In this model, we consider a possibly malicious prover that tries to convince a verifier even though the "closeness" claim is false, i.e. $f$ is far from $cal(C)_(0)$. Because the protocol flow has multiple interactions, it comes naturally to consider a state function that encapsulates the outcome of the game, based on the current evolution of the protocol. This allows us to think about the protocol flow as some sort of Turing Machine where the Prover wins if the final state is an accepting state and the Verifier wins if the final state is a rejecting state. Following @GMW25, which takes the notion from @STOC:CCHLRR19, the state function can be defined as follows:
@@ -599,11 +604,12 @@ In words: except with probability $emca$, whenever the fold agrees with the code
 The full proof is in @app:security.
 
 #paragraph[Step 4: the state function.][
-  Now we can define when the state flips during folding. Recall the relaxed ideal property from @sec:green-path: if all green layers are large enough, agreement should propagate upwards. We fix the tradeoff parameter $theta in [0, 1]$ and call a set $W subset.eq cal(L)_i$ _large enough_ if $|W| >= (1 - theta) |cal(L)_i|$. The empty transcript has state $1$ exactly when $f_0 in cal(C)_0$. In round $i$, the state goes from $0$ to $1$ when the challenge $alpha_i$ produces an _exploitable_ fold, i.e. when there is a set $S subset.eq cal(L)_(i-1)$ such that
+  Now we can define the state function for the folding rounds. Recall the relaxed ideal property from @sec:green-path: if all green layers are large enough, agreement should propagate upwards. We fix the tradeoff parameter $theta in [0, 1]$ and call a set $W subset.eq cal(L)_i$ _large enough_ if $|W| >= (1 - theta) |cal(L)_i|$. The empty transcript has state $1$ exactly when $f_0 in cal(C)_0$. In round $i$, the state goes from $0$ to $1$ when the challenge $alpha_i$ produces an _exploitable_ fold, i.e. when there is a set $S subset.eq cal(L)_(i-1)$ such that
   + $S^(m_i)$ is large enough: $|S^(m_i)| >= (1 - theta) |cal(L)_i|$;
   + the honest fold $fold(f_(i-1), m_i, alpha_i)$ agrees with a codeword of $cal(C)_i$ on $S^(m_i)$;
   + but $f_(i-1)$ agrees with no codeword of $cal(C)_(i-1)$ on $S$, so the agreement got stuck and did not travel up.
 
+  Explicitly, the state after round $i$ is $1$ if and only if $f_0 in cal(C)_0$ or some round $j <= i$ produced an exploitable fold.
   These are precisely the three conditions of @lem:fold-agreement, with $f = f_(i-1)$, $m = m_i$ and $gamma = theta$. So we can read off the error directly:
   $
     epsilon_i^"fold" := emca (cal(C)_i, m_i, theta).
@@ -616,7 +622,7 @@ Two things are worth noticing. First, the folding error does not depend on how f
 
 Let's recall what the verifier does at the very end. The prover has sent all the folded functions $f_1, ..., f_k$. The verifier reads the last one, $f_k$, in full. Then it picks $t$ random points $s_1, ..., s_t in cal(L)_0$, and for each of them it walks down the folding tree of @fig:fri-tree. At every level it reads one block and checks that this block really folds into the value the prover wrote one level below.
 
-This is the last thing that happens in the protocol, so the state function doesn't get to choose anything here. The full transcript property forces it: after the queries, the state is $1$ exactly when the verifier accepts. The question we have to answer is therefore very concrete:
+This is the last thing that happens in the protocol. If the state is already $1$ before the queries, the default property keeps it at $1$. Otherwise, we define the state after the queries to be $1$ exactly when the verifier accepts, which is the natural choice given the full transcript property. The question we have to answer is therefore very concrete:
 
 #align(
   center,
@@ -634,7 +640,7 @@ We answer it in three steps. Throughout, $delta := Delta(f_0, cal(C)_0)$ is how 
   Call a point $z in cal(L)_0$ _good_ if the walk that starts from $z$ passes every check, and let $W_0$ be the set of good points. Then $p = |W_0| \/ |cal(L)_0|$. Now push the good points down the tree: $W_1 := W_0^(m_1)$ is the set of points that good walks visit at level $1$, $W_2 := W_1^(m_2)$ the ones at level $2$, and so on until $W_k$. These are exactly the green layers we talked about in the previous section. Two facts about them are all we need.
 
   + *Fact 1:* On the green layers the prover was honest. Every point of $W_i$ was visited by some good walk, and that walk checked that $f_i$ matches the honest fold there. So $f_i = fold(f_(i-1), m_i, alpha_i)$ on all of $W_i$ (Claim 5.3 of @GMW25).
-  + *Fact 2:* Going up, the green part can only get thinner. Take a point $y$ at level $i$ that is not green. All the walks that reach $y$ come from one of the $m_i$ points of its block, so none of those points can be green either: a red node makes its whole block above it red. Counting, $|W_(i-1)| <= m_i |W_i|$, and since $|cal(L)_(i-1)| = m_i |cal(L)_i|$ too,
+  + *Fact 2:* Going up, the green part can only get thinner. Since $W_i = W_(i-1)^(m_i)$, every point of $W_(i-1)$ lies in the block of some point of $W_i$, and each block has $m_i$ points. So $|W_(i-1)| <= m_i |W_i|$, and since $|cal(L)_(i-1)| = m_i |cal(L)_i|$ too,
     $
       (|W_(i-1)|) / (|cal(L)_(i-1)|) <= (|W_i|) / (|cal(L)_i|).
     $
@@ -642,7 +648,7 @@ We answer it in three steps. Throughout, $delta := Delta(f_0, cal(C)_0)$ is how 
 ]
 
 #paragraph[Step 2: two cases.][
-  Here the parameter $theta$ comes back. We ask whether every green layer is large?, i.e. covers at least a $(1 - theta)$ fraction of its level:
+  Here the parameter $theta$ comes back. We ask whether every green layer is large, i.e. covers at least a $(1 - theta)$ fraction of its level:
 
   - *Some layer is small.* Say $|W_i| < (1 - theta) |cal(L)_i|$ for some $i$. By fact 2 the top layer is small as well, so $p = |W_0| \/ |cal(L)_0| < 1 - theta$. In other words, the prover messed up so badly at level $i$ that a random query sees it with probability more than $theta$. Note that we didn't even use the distance $delta$ here.
 
@@ -708,7 +714,13 @@ My biggest limitation was the lack of background in proof techniques and error-c
 // =====================================================================
 
 Diego did all of the work.
-*AI tools:* Claude Code (Opus 5.5) was used to improve the wording of @sec:prob-analysis and @sec:error-correcting-codes, to create diagrams, and to polish the writing of the report.
+
+*AI tools:* Claude Code (Opus 5.5) was used to:
+- improve the wording of @sec:prob-analysis and @sec:error-correcting-codes : More specifically, it's been asked to elaborate a draft of those section, later made personal by myself.
+- check the mathematical correctness of the protocol complexity in @sec:description
+- create diagrams that represented the ideas I wanted to visualize
+- polish the writing of the report.
+
 All suggestions were personally and carefully checked.
 //
 = A Reed–Solomon Example <app:rs-example>
@@ -740,8 +752,7 @@ Now suppose a cheating prover changes the first value from $4$ to $0$. The new t
   $
     hat(g)(X) := sum_(j=1)^m hat(u)_j (X^m) dot X^(j-1).
   $
-  // TODO: where does the + (m-1) come from?
-  Its degree is at most $m (d\/m - 1) + (m - 1) = d - 1$, so its evaluation $g$ on $cal(L)$ lies in $cal(C)_0$. For every $x in S$ we have $x^m in S^m$ and $x in block(cal(L), m, x^m)$, therefore
+  Each $hat(u)_j (X^m)$ has degree at most $m (d\/m - 1) = d - m$, and the factor $X^(j-1)$ with $j <= m$ adds at most $m - 1$, so the degree of $hat(g)$ is at most $d - m + (m - 1) = d - 1$, so its evaluation $g$ on $cal(L)$ lies in $cal(C)_0$. For every $x in S$ we have $x^m in S^m$ and $x in block(cal(L), m, x^m)$, therefore
   $
     hat(g)(x) = sum_(j=1)^m f_j (x^m) dot x^(j-1) = hat(p)_(f, x^m)(x) = f(x).
   $
